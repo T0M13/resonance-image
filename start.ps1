@@ -114,7 +114,7 @@ $proc = Start-Process -FilePath $python -ArgumentList $serverArgs -PassThru -Win
 Write-Host ""
 Write-Host "Waiting for the web UI..." -ForegroundColor Cyan
 $ready = $false
-foreach ($i in 1..60) {
+foreach ($i in 1..150) {
   Start-Sleep -Seconds 1
   if ($proc.HasExited) { break }
   try {
