@@ -1,0 +1,8 @@
+{
+  "app_host": "127.0.0.1",
+  "app_port": 7860,
+  "comfy_host": "127.0.0.1",
+  "comfy_port": 8188,
+  "comfy_path": "C:\\Users\\Tomi\\tomi\\ComfyUI_windows_portable",
+  "device": "auto"
+}

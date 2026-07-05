@@ -1,0 +1,40 @@
+{
+  "recommended": [
+    {
+      "id": "sdxl-base",
+      "name": "Stable Diffusion XL Base 1.0",
+      "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+      "target": "ComfyUI/models/checkpoints",
+      "license": "OpenRAIL++",
+      "auto_download": false,
+      "reason": "Strong default model for characters, environments, concepts, and assets at about 1024px."
+    },
+    {
+      "id": "sdxl-refiner",
+      "name": "Stable Diffusion XL Refiner 1.0",
+      "url": "https://huggingface.co/stabilityai/stable-diffusion-xl-refiner-1.0",
+      "target": "ComfyUI/models/checkpoints",
+      "license": "OpenRAIL++",
+      "auto_download": false,
+      "reason": "Optional polish pass for SDXL workflows."
+    },
+    {
+      "id": "flux-schnell",
+      "name": "FLUX.1-schnell",
+      "url": "https://huggingface.co/black-forest-labs/FLUX.1-schnell",
+      "target": "ComfyUI/models/unet or ComfyUI/models/checkpoints for a compatible FP8 single-file checkpoint",
+      "license": "Apache-2.0 with gated access terms",
+      "auto_download": false,
+      "reason": "High prompt following and 1-4 step generation, but too large to force on first install."
+    },
+    {
+      "id": "taesd-previews",
+      "name": "TAESD preview decoders",
+      "url": "https://github.com/madebyollin/taesd",
+      "target": "ComfyUI/models/vae_approx",
+      "license": "MIT",
+      "auto_download": false,
+      "reason": "Fast latent previews for ComfyUI."
+    }
+  ]
+}

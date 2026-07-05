@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Resonance Image</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>Resonance Image</h1>
+        <p id="runtimeLine" class="muted">Starting...</p>
+      </div>
+      <div class="status-pill" id="comfyStatus">ComfyUI</div>
+    </header>
+
+    <main class="shell">
+      <section class="composer">
+        <textarea id="prompt" rows="4" spellcheck="false" placeholder="A moonlit castle on a cliff, cinematic, detailed --ar 16:9"></textarea>
+
+        <div class="toolbar" id="styles"></div>
+
+        <div class="controls">
+          <label>
+            Model
+            <select id="checkpoint"></select>
+          </label>
+          <label>
+            Quality
+            <select id="quality">
+              <option value="fast">Fast</option>
+              <option value="balanced" selected>Balanced</option>
+              <option value="high">High</option>
+              <option value="cpu">CPU Safe</option>
+            </select>
+          </label>
+          <label>
+            Width
+            <input id="width" type="number" min="384" max="1536" step="64" value="1024" />
+          </label>
+          <label>
+            Height
+            <input id="height" type="number" min="384" max="1536" step="64" value="1024" />
+          </label>
+        </div>
+
+        <details class="advanced">
+          <summary>Options</summary>
+          <div class="controls">
+            <label>
+              Seed
+              <input id="seed" type="number" placeholder="random" />
+            </label>
+            <label>
+              Denoise
+              <input id="denoise" type="number" min="0.05" max="1" step="0.05" value="0.75" />
+            </label>
+            <label>
+              Negative
+              <input id="negative" type="text" placeholder="extra things to avoid" />
+            </label>
+            <label>
+              Source Image
+              <input id="sourceImage" type="file" accept="image/*" />
+            </label>
+          </div>
+          <div id="uploadPreview" class="upload-preview hidden"></div>
+        </details>
+
+        <div class="actions">
+          <button id="randomBtn" type="button" class="secondary">Random</button>
+          <button id="refreshBtn" type="button" class="secondary">Refresh Models</button>
+          <button id="generateBtn" type="button" class="primary">Create</button>
+        </div>
+        <p id="message" class="message"></p>
+      </section>
+
+      <section class="gallery" id="gallery"></section>
+    </main>
+
+    <template id="jobTemplate">
+      <article class="job">
+        <div class="job-head">
+          <div>
+            <h2></h2>
+            <p class="meta"></p>
+          </div>
+          <span class="job-status"></span>
+        </div>
+        <div class="images"></div>
+        <details class="job-details">
+          <summary>Details</summary>
+          <pre></pre>
+        </details>
+      </article>
+    </template>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
