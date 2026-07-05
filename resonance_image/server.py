@@ -99,6 +99,7 @@ def comfy_command(settings: Settings) -> tuple[list[str], Path] | None:
                 "--preview-method",
                 "auto",
                 "--windows-standalone-build",
+                "--disable-auto-launch",
             ]
         )
     elif direct_main.exists():
