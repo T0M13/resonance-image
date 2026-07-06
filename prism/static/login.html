@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in · Prism</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="auth-wrap">
+      <div class="auth-card glass">
+        <span class="logo">
+          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M15 7 L24 23 L6 23 Z" stroke="#1a1206" stroke-width="2" stroke-linejoin="round" />
+            <path d="M2 16 H9" stroke="#1a1206" stroke-width="2" stroke-linecap="round" />
+            <path d="M18 15 H30" stroke="#fff7e6" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M18 18 H29" stroke="#fffdf5" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M18 21 H28" stroke="#fff2cc" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </span>
+        <h1>Prism</h1>
+        <p class="sub" id="sub">Sign in to continue</p>
+
+        <form id="form">
+          <input class="field" id="username" placeholder="Username" autocomplete="username" autofocus />
+          <input class="field" id="password" type="password" placeholder="Password" autocomplete="current-password" />
+          <input class="field hidden" id="invite" placeholder="Invite code" />
+          <p class="auth-error" id="error"></p>
+          <button type="submit" class="primary" id="submit">Sign in</button>
+        </form>
+
+        <div class="auth-switch">
+          <button type="button" id="switch">Have an invite code? Register</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let mode = "login";
+      const $ = (id) => document.getElementById(id);
+
+      async function boot() {
+        try {
+          const s = await fetch("/api/auth/status").then((r) => r.json());
+          if (s.needsSetup) { location.replace("/setup"); return; }
+          const a = await fetch("/api/auth").then((r) => r.json());
+          if (a.user) { location.replace("/"); return; }
+        } catch (e) {}
+      }
+
+      function setMode(next) {
+        mode = next;
+        $("invite").classList.toggle("hidden", mode !== "register");
+        $("sub").textContent = mode === "login" ? "Sign in to continue" : "Create your account";
+        $("submit").textContent = mode === "login" ? "Sign in" : "Create account";
+        $("switch").textContent = mode === "login" ? "Have an invite code? Register" : "Already have an account? Sign in";
+        $("error").textContent = "";
+      }
+
+      $("switch").addEventListener("click", () => setMode(mode === "login" ? "register" : "login"));
+
+      $("form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        $("error").textContent = "";
+        const body =
+          mode === "register"
+            ? { action: "register", username: $("username").value, password: $("password").value, invite: $("invite").value }
+            : { username: $("username").value, password: $("password").value };
+        try {
+          const res = await fetch("/api/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const data = await res.json();
+          if (data.ok) location.replace("/");
+          else $("error").textContent = data.error || "Sign in failed";
+        } catch (err) {
+          $("error").textContent = "Network error";
+        }
+      });
+
+      boot();
+    </script>
+  </body>
+</html>

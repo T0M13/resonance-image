@@ -4,15 +4,39 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Prism</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
-    <header class="topbar">
-      <div>
-        <h1>Prism</h1>
-        <p id="runtimeLine" class="muted">Starting...</p>
+    <header class="topbar glass">
+      <div class="brand">
+        <span class="logo">
+          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M15 7 L24 23 L6 23 Z" stroke="#1a1206" stroke-width="2" stroke-linejoin="round" />
+            <path d="M2 16 H9" stroke="#1a1206" stroke-width="2" stroke-linecap="round" />
+            <path d="M18 15 H30" stroke="#fff7e6" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M18 18 H29" stroke="#fffdf5" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M18 21 H28" stroke="#fff2cc" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </span>
+        <div>
+          <h1>Prism</h1>
+          <p id="runtimeLine" class="tagline">Starting...</p>
+        </div>
       </div>
-      <div class="status-pill" id="comfyStatus">ComfyUI</div>
+      <div class="topbar-right">
+        <div class="status-pill" id="comfyStatus">ComfyUI</div>
+        <div class="user-menu hidden" id="userMenu">
+          <button class="user-chip" id="userChip" type="button">
+            <span class="dot" id="userDot">?</span>
+            <span id="userName">user</span>
+          </button>
+          <div class="menu glass hidden" id="userDropdown">
+            <a href="/admin" id="adminLink" class="hidden">Admin panel</a>
+            <button type="button" id="logoutBtn">Sign out</button>
+          </div>
+        </div>
+      </div>
     </header>
 
     <main class="shell">

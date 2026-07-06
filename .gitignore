@@ -9,6 +9,9 @@ data/uploads/
 data/comfy-input/
 data/comfy-output/
 data/comfy-temp/
+data/users.json
+data/sessions.json
+data/invites.json
 logs/
 .prism-pids.json
 

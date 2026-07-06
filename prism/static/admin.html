@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin · Prism</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="topbar glass">
+      <div class="brand">
+        <span class="logo">
+          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M15 7 L24 23 L6 23 Z" stroke="#1a1206" stroke-width="2" stroke-linejoin="round" />
+            <path d="M2 16 H9" stroke="#1a1206" stroke-width="2" stroke-linecap="round" />
+            <path d="M18 15 H30" stroke="#fff7e6" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M18 18 H29" stroke="#fffdf5" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M18 21 H28" stroke="#fff2cc" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </span>
+        <div>
+          <h1>Prism Admin</h1>
+          <p class="tagline">Users, invites &amp; retention</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <a class="user-chip" href="/" style="text-decoration:none">Back to studio</a>
+      </div>
+    </header>
+
+    <main class="admin-shell">
+      <section class="card glass">
+        <h2>Invite codes</h2>
+        <p class="muted" style="margin-bottom:12px">Generate a one-time code; share it so someone can register an account.</p>
+        <div class="actions" style="justify-content:flex-start;margin:0 0 6px">
+          <button type="button" class="primary" id="genInvite">Generate invite</button>
+        </div>
+        <div id="invites"></div>
+      </section>
+
+      <section class="card glass">
+        <h2>Users</h2>
+        <div id="users"></div>
+      </section>
+
+      <section class="card glass">
+        <h2>Retention</h2>
+        <p class="muted" id="retentionInfo">Loading…</p>
+        <div class="actions" style="justify-content:flex-start;margin-top:12px">
+          <button type="button" class="secondary" id="cleanupNow">Clean up now</button>
+        </div>
+        <p class="message" id="cleanupMsg"></p>
+      </section>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      async function load() {
+        const res = await fetch("/api/admin");
+        if (res.status === 403) { location.replace("/"); return; }
+        const data = await res.json();
+        renderInvites(data.invites || []);
+        renderUsers(data.users || []);
+        const r = data.retention || {};
+        $("retentionInfo").textContent = r.cleanup_enabled
+          ? `Images and job records are deleted automatically after ${r.ttl_hours} hours.`
+          : "Automatic cleanup is disabled on this instance.";
+      }
+
+      function renderInvites(invites) {
+        const box = $("invites");
+        box.innerHTML = "";
+        if (!invites.length) { box.innerHTML = '<p class="muted">No invites yet.</p>'; return; }
+        for (const inv of invites) {
+          const row = document.createElement("div");
+          row.className = "row";
+          const used = inv.used_by ? `used by ${inv.used_by}` : "unused";
+          row.innerHTML = `<span class="code">${inv.code}</span><span class="muted">${used}</span>`;
+          const btn = document.createElement("button");
+          btn.className = "secondary danger";
+          btn.style.height = "30px";
+          btn.textContent = "Revoke";
+          btn.onclick = () => action({ action: "revokeInvite", code: inv.code });
+          row.appendChild(btn);
+          box.appendChild(row);
+        }
+      }
+
+      function renderUsers(users) {
+        const box = $("users");
+        box.innerHTML = "";
+        for (const u of users) {
+          const row = document.createElement("div");
+          row.className = "row";
+          const tag = u.role === "admin" ? '<span class="tag admin">admin</span>' : '<span class="tag">user</span>';
+          row.innerHTML = `<span>${u.username} ${tag}</span>`;
+          if (u.role !== "admin") {
+            const btn = document.createElement("button");
+            btn.className = "secondary danger";
+            btn.style.height = "30px";
+            btn.textContent = "Delete";
+            btn.onclick = () => action({ action: "deleteUser", username: u.username });
+            row.appendChild(btn);
+          } else {
+            row.insertAdjacentHTML("beforeend", '<span class="muted">you</span>');
+          }
+          box.appendChild(row);
+        }
+      }
+
+      async function action(body) {
+        await fetch("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        load();
+      }
+
+      $("genInvite").addEventListener("click", async () => {
+        const res = await fetch("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "invite" }),
+        });
+        const data = await res.json();
+        if (data.code) { await load(); }
+      });
+
+      $("cleanupNow").addEventListener("click", async () => {
+        $("cleanupMsg").textContent = "Cleaning…";
+        const res = await fetch("/api/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "cleanup" }),
+        });
+        const data = await res.json();
+        $("cleanupMsg").textContent = data.ok
+          ? `Removed ${data.removed_jobs} job(s) and ${data.removed_files} file(s).`
+          : (data.error || "Cleanup failed");
+        load();
+      });
+
+      load();
+    </script>
+  </body>
+</html>

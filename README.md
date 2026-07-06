@@ -20,6 +20,10 @@ Prism gives ComfyUI a simple prompt-first web UI: type an idea, pick a style and
 - Style presets for photoreal, characters, landscapes, icons, game assets, sprite sheets, cartoon, and adult-only work
 - Model scanner for checkpoints, LoRAs, VAEs, ControlNet, upscalers, text encoders, Flux-style diffusion models, and style models
 - Persistent local job history in `data/jobs.json`, gallery with a reuse-prompt shortcut
+- **Server mode**: login (admin + single-use invite codes) and automatic image cleanup after 24h — see [docs/server.md](docs/server.md)
+- Dark amber/gold web UI, still zero runtime dependencies (Python standard library + static HTML/CSS/JS)
+
+Full walkthrough and prompt cookbook: **[docs/usage.md](docs/usage.md)**.
 
 ## Windows Start
 
@@ -59,6 +63,10 @@ powershell.exe -ExecutionPolicy Bypass -NoProfile -File .\stop.ps1
 chmod +x start.sh stop.sh
 ./start.sh --server --comfy-path /opt/ComfyUI
 ```
+
+`--server` binds all interfaces and turns on **login** (admin + invite codes) and
+**24h image cleanup**. On first visit you create the admin at `/setup`, then invite
+users from the admin panel. Full guide: **[docs/server.md](docs/server.md)**.
 
 Open:
 
@@ -111,6 +119,8 @@ The web UI is a thin client over these endpoints (all local):
 | POST | `/api/generate` | Queue txt2img / img2img / merge (JSON body) |
 | POST | `/api/upscale` | Upscale an existing image 4x |
 | POST | `/api/refresh-models` | Re-scan model folders |
+| GET/POST/DELETE | `/api/auth` | Session: login / register / setup / logout (server mode) |
+| GET/POST | `/api/admin` | Admin: list/create invites, users, run cleanup (admin only) |
 
 `/api/generate` body highlights: `prompt`, `mode` (`txt2img` \| `img2img` \| `merge`),
 `style`, `quality`, `checkpoint`, `width`, `height`, `seed`, `negative`,

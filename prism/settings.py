@@ -56,6 +56,10 @@ class Settings:
     device: str = "auto"
     auto_start_comfy: bool = False
     open_browser: bool = False
+    server_mode: bool = False
+    auth_enabled: bool = False
+    image_ttl_hours: float = 24.0
+    cleanup_enabled: bool = True
 
     @property
     def comfy_url(self) -> str:
@@ -68,6 +72,7 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         comfy_path = resolve_comfy_path()
+        server_mode = env_bool("PRISM_SERVER", False)
         return cls(
             app_host=os.environ.get("PRISM_APP_HOST", "127.0.0.1"),
             app_port=int(os.environ.get("PRISM_APP_PORT", "7860")),
@@ -77,4 +82,10 @@ class Settings:
             device=os.environ.get("PRISM_DEVICE", "auto"),
             auto_start_comfy=env_bool("PRISM_AUTO_START_COMFY", False),
             open_browser=env_bool("PRISM_OPEN_BROWSER", False),
+            server_mode=server_mode,
+            # Auth defaults on in server mode; PRISM_AUTH can force it either way.
+            auth_enabled=env_bool("PRISM_AUTH", server_mode),
+            image_ttl_hours=float(os.environ.get("PRISM_IMAGE_TTL_HOURS", "24")),
+            # Cleanup defaults on in server mode.
+            cleanup_enabled=env_bool("PRISM_CLEANUP", server_mode),
         )

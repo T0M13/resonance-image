@@ -23,6 +23,10 @@ const examples = [
 
 async function requestJson(url, options = {}) {
   const res = await fetch(url, options);
+  if (res.status === 401) {
+    location.replace("/login");
+    throw new Error("Not signed in");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
   return data;
@@ -39,12 +43,26 @@ function setBusy(value) {
   $("generateBtn").textContent = value ? "Creating" : "Create";
 }
 
+function renderUser(auth) {
+  const menu = $("userMenu");
+  if (!auth || !auth.enabled || !auth.user) {
+    menu.classList.add("hidden");
+    return;
+  }
+  menu.classList.remove("hidden");
+  $("userName").textContent = auth.user;
+  $("userDot").textContent = (auth.user[0] || "?").toUpperCase();
+  $("adminLink").classList.toggle("hidden", auth.role !== "admin");
+}
+
 function renderStatus(data) {
   state.status = data;
   const comfy = data.comfy || {};
   const status = $("comfyStatus");
   status.textContent = comfy.up ? "ComfyUI Ready" : "ComfyUI Offline";
   status.className = `status-pill ${comfy.up ? "ok" : "bad"}`;
+
+  renderUser(data.auth);
 
   const modelCount = Object.values(data.models || {}).reduce((sum, list) => sum + list.length, 0);
   $("runtimeLine").textContent = comfy.path
@@ -356,6 +374,23 @@ function setupUploads() {
   });
 }
 
+function setupUserMenu() {
+  const chip = $("userChip");
+  const dropdown = $("userDropdown");
+  if (!chip) return;
+  chip.addEventListener("click", (e) => {
+    e.stopPropagation();
+    dropdown.classList.toggle("hidden");
+  });
+  document.addEventListener("click", () => dropdown.classList.add("hidden"));
+  $("logoutBtn").addEventListener("click", async () => {
+    try {
+      await fetch("/api/auth", { method: "DELETE" });
+    } catch (e) {}
+    location.replace("/login");
+  });
+}
+
 function setupActions() {
   $("generateBtn").addEventListener("click", generate);
   $("mode").addEventListener("change", updateMode);
@@ -376,6 +411,7 @@ function setupActions() {
 async function init() {
   setupActions();
   setupUploads();
+  setupUserMenu();
   updateMode();
   await loadStatus();
   await loadGallery();

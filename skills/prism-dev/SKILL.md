@@ -18,14 +18,26 @@ Keep the project lightweight:
 - Do not commit model weights, generated images, logs, or ComfyUI itself.
 - Keep workflows compatible with stock ComfyUI nodes unless working on an explicit optional pack.
 
-Current backend surface (all local, no auth):
+Current backend surface:
 
 - Modes flow through `POST /api/generate` with `mode` = `txt2img` | `img2img` | `merge`.
 - `POST /api/upscale` upscales an existing output image 4x by re-uploading its bytes.
-- `GET /api/status` returns installed models, styles, `default_checkpoint`, `default_upscaler`.
+- `GET /api/status` returns installed models, styles, defaults, plus `auth` and `retention`.
 - Workflow builders live in `workflows.py`: `build_txt2img_workflow`,
   `build_img2img_workflow`, `build_merge_workflow`, `build_upscale_workflow`.
   Each supports LoRA stacking via `_add_loras`.
+
+Server mode (`--server` / `PRISM_SERVER=1`) adds auth + retention:
+
+- `prism/auth.py` — stdlib scrypt users, cookie sessions, single-use invite codes.
+  JSON stores under `data/` (git-ignored). Keep this module dependency-free.
+- `prism/retention.py` — `run_cleanup(state, ttl_hours)` + background thread; deletes
+  images + job records past the TTL. Never delete outside `data/comfy-*`.
+- Auth gating is centralized in `Handler.gate()` and the open-route lists in
+  `route_get` / `route_post`. Static auth pages: `login.html`, `setup.html`, `admin.html`.
+- Local desktop launch keeps auth + cleanup OFF; only server mode enables them.
+- UI theme is the amber/gold "ink" palette in `static/styles.css` (mirrors the Resonance
+  audio app). Keep new UI consistent with `.glass`, gradient `.primary`, and chips.
 
 When adding generation capabilities:
 

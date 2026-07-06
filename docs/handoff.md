@@ -2,22 +2,29 @@
 
 ## Current State
 
-The repo is a working v0.2 local ComfyUI-backed image generator. It has been
-verified end-to-end on an RTX 4070 (txt2img, img2img, merge, upscale, LoRA all
-produce real images through the API).
+The repo is a working v0.2 local ComfyUI-backed image generator with an optional
+server mode (auth + retention). Verified end-to-end on an RTX 4070: txt2img,
+img2img, merge, upscale, LoRA all produce real images; the full auth flow
+(setup / login / invite / register / admin gating / logout) and cleanup were
+exercised over HTTP.
 
 Implemented:
 
 - Python standard-library web server (no runtime pip deps)
-- Static prompt-first web UI with three modes: Text -> Image, Image -> Image, Merge Two
-- LoRA picker in the UI (stacks any installed LoRAs)
-- Upscale 4x button on finished images (`/api/upscale`, uses `4x-UltraSharp` / ESRGAN)
-- Reuse-prompt shortcut in the gallery
-- ComfyUI auto-start, GPU/CPU auto-detect
-- First-run preflight self-check in both launchers (`scripts/doctor.py --no-api`)
+- Dark amber/gold prompt-first web UI (restyled to match the Resonance audio app)
+  with three modes: Text -> Image, Image -> Image, Merge Two
+- LoRA picker, Upscale 4x button (`/api/upscale`), reuse-prompt shortcut
+- ComfyUI auto-start, GPU/CPU auto-detect, first-run preflight in both launchers
 - Model scanning, txt2img / img2img / merge / upscale workflow builders
 - Job persistence, image proxy
-- Research / model / architecture docs, unit tests
+- **Server mode** (`--server`, or `PRISM_SERVER=1`):
+  - Auth in `prism/auth.py` — scrypt users, 7-day cookie sessions, single-use
+    invite codes, admin panel. Static pages: `login.html`, `setup.html`,
+    `admin.html`. Gating lives in `Handler.gate()` / `route_get` / `route_post`.
+  - Retention in `prism/retention.py` — background thread deletes images + job
+    records older than `PRISM_IMAGE_TTL_HOURS` (default 24); admin "Clean up now".
+  - `logs/service.log` records every start/stop.
+- Research / model / architecture / usage / server docs, unit tests
 
 ## Local User Context
 
@@ -38,8 +45,8 @@ checkpoints, `game_icon` / `sketch_it` / `Disney_Style` LoRAs, VAEs, and the
 3. Optional Flux pack: detect FLUX.1-schnell and add its workflow builder.
 4. IP-Adapter merge mode (stronger concept fusion than the current blend+img2img).
 5. ControlNet Canny/Depth for pose and game-asset structure control.
-6. Dockerfile for Linux GPU server deployment.
-7. Auth/token for public servers before exposing beyond LAN.
+6. Dockerfile for Linux GPU server deployment (auth + retention are ready for it).
+7. Per-user galleries / per-user image limits (auth already tags who is signed in).
 8. GitHub Actions smoke test (build workflow JSON + run unittests) after publishing.
 
 ## Known Limitations

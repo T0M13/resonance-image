@@ -6,6 +6,7 @@ import base64
 import json
 import mimetypes
 import os
+import platform
 import signal
 import subprocess
 import sys
@@ -13,6 +14,8 @@ import threading
 import time
 import uuid
 import webbrowser
+from datetime import datetime, timezone
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -20,6 +23,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from prism import auth
 from prism.comfy_client import ComfyClient, ComfyError
 from prism.model_registry import (
     QUALITY_PRESETS,
@@ -30,13 +34,31 @@ from prism.model_registry import (
     scan_models,
 )
 from prism.prompt_magic import build_negative, enhance_prompt, parse_prompt
-from prism.settings import DATA_DIR, LOG_DIR, STATIC_DIR, Settings, resolve_comfy_path
+from prism.retention import run_cleanup, start_cleanup_thread
+from prism.settings import DATA_DIR, LOG_DIR, STATIC_DIR, Settings, env_bool, resolve_comfy_path
 from prism.workflows import (
     build_img2img_workflow,
     build_merge_workflow,
     build_txt2img_workflow,
     build_upscale_workflow,
 )
+
+
+def log_service_event(event: str, settings: Settings | None = None) -> None:
+    """Append a timestamped line to logs/service.log (start/stop auditing)."""
+    LOG_DIR.mkdir(exist_ok=True)
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    parts = [stamp, event]
+    if settings is not None:
+        mode = "server" if settings.server_mode else "local"
+        parts.append(
+            f"host={settings.app_host}:{settings.app_port} mode={mode} "
+            f"device={settings.device} auth={'on' if settings.auth_enabled else 'off'} "
+            f"cleanup={'on' if settings.cleanup_enabled else 'off'} ttl_h={settings.image_ttl_hours}"
+        )
+    parts.append(f"pid={os.getpid()} node={platform.node()}")
+    with (LOG_DIR / "service.log").open("a", encoding="utf-8") as handle:
+        handle.write(" | ".join(parts) + "\n")
 
 
 class AppState:
@@ -187,7 +209,7 @@ def upload_data_url(data_url: str, name: str) -> str:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "Prism/0.2"
+    server_version = "Prism/0.3"
 
     def log_message(self, fmt: str, *args) -> None:  # noqa: A003
         LOG_DIR.mkdir(exist_ok=True)
@@ -207,14 +229,66 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001
             self.send_json({"error": str(exc)}, status=500)
 
+    def do_DELETE(self) -> None:  # noqa: N802
+        try:
+            if urlparse(self.path).path == "/api/auth":
+                return self.api_auth_delete()
+            self.send_error(404)
+        except Exception as exc:  # noqa: BLE001
+            self.send_json({"error": str(exc)}, status=500)
+
+    def gate(self, path: str, admin: bool = False) -> dict | None:
+        """Return the current user, or send a 401/redirect and return None."""
+        user = self.current_user()
+        is_api = path.startswith("/api/")
+        if not user:
+            if is_api:
+                self.send_json({"error": "Authentication required."}, status=401)
+            else:
+                self.redirect("/login")
+            return None
+        if admin and user.get("role") != "admin":
+            if is_api:
+                self.send_json({"error": "Admin only."}, status=403)
+            else:
+                self.redirect("/")
+            return None
+        return user
+
     def route_get(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
-        if path == "/":
-            return self.send_file(STATIC_DIR / "index.html")
+
+        # --- open routes (no auth) ---
         if path.startswith("/static/"):
             safe = Path(unquote(path.removeprefix("/static/")))
             return self.send_file(STATIC_DIR / safe)
+        if path == "/favicon.ico":
+            return self.send_file(STATIC_DIR / "favicon.svg")
+        if path == "/login":
+            return self.send_file(STATIC_DIR / "login.html")
+        if path == "/setup":
+            return self.send_file(STATIC_DIR / "setup.html")
+        if path == "/api/auth/status":
+            return self.send_json({"needsSetup": STATE.settings.auth_enabled and not auth.has_admin()})
+        if path == "/api/auth":
+            return self.api_auth_get()
+
+        # --- admin page ---
+        if path == "/admin":
+            if self.gate(path, admin=True) is None:
+                return
+            return self.send_file(STATIC_DIR / "admin.html")
+        if path == "/api/admin":
+            if self.gate(path, admin=True) is None:
+                return
+            return self.api_admin_get()
+
+        # --- protected app routes ---
+        if self.gate(path) is None:
+            return
+        if path == "/":
+            return self.send_file(STATIC_DIR / "index.html")
         if path == "/api/status":
             return self.api_status()
         if path == "/api/gallery":
@@ -227,26 +301,69 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def route_post(self) -> None:
-        parsed = urlparse(self.path)
-        if parsed.path == "/api/generate":
+        path = urlparse(self.path).path
+
+        # --- open auth routes ---
+        if path == "/api/auth":
+            return self.api_auth_post()
+
+        # --- admin actions ---
+        if path == "/api/admin":
+            if self.gate(path, admin=True) is None:
+                return
+            return self.api_admin_post()
+
+        # --- protected app routes ---
+        if self.gate(path) is None:
+            return
+        if path == "/api/generate":
             return self.api_generate()
-        if parsed.path == "/api/upscale":
+        if path == "/api/upscale":
             return self.api_upscale()
-        if parsed.path == "/api/refresh-models":
+        if path == "/api/refresh-models":
             STATE.refresh_models()
             return self.api_status()
         self.send_error(404)
 
-    def send_json(self, payload: dict | list, status: int = 200) -> None:
+    def send_json(self, payload: dict | list, status: int = 200, set_cookie: str | None = None) -> None:
         data = json.dumps(payload).encode("utf-8")
         try:
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
+            if set_cookie is not None:
+                self.send_header("Set-Cookie", set_cookie)
             self.end_headers()
             self.wfile.write(data)
         except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
             return
+
+    def redirect(self, location: str) -> None:
+        try:
+            self.send_response(302)
+            self.send_header("Location", location)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            return
+
+    # -- auth helpers ------------------------------------------------------
+    def session_token(self) -> str:
+        cookie = SimpleCookie(self.headers.get("Cookie", ""))
+        morsel = cookie.get(auth.SESSION_COOKIE)
+        return morsel.value if morsel else ""
+
+    def current_user(self) -> dict | None:
+        if not STATE.settings.auth_enabled:
+            return {"username": "local", "role": "admin"}
+        return auth.validate_session(self.session_token())
+
+    def set_session_cookie(self, token: str) -> str:
+        secure = "; Secure" if STATE.settings.server_mode and self.headers.get("X-Forwarded-Proto") == "https" else ""
+        return (
+            f"{auth.SESSION_COOKIE}={token}; HttpOnly; SameSite=Lax; Path=/; "
+            f"Max-Age={auth.SESSION_TTL_SECONDS}{secure}"
+        )
 
     def send_file(self, path: Path) -> None:
         base = STATIC_DIR.resolve()
@@ -272,14 +389,24 @@ class Handler(BaseHTTPRequestHandler):
     def api_status(self) -> None:
         comfy_stats = STATE.client.system_stats()
         STATE.refresh_models()
+        user = self.current_user() or {}
         self.send_json(
             {
-                "app": {"name": "Prism", "version": "0.2.0"},
+                "app": {"name": "Prism", "version": "0.3.0"},
                 "comfy": {
                     "up": comfy_stats is not None,
                     "url": STATE.settings.comfy_url,
                     "path": str(STATE.settings.comfy_path) if STATE.settings.comfy_path else None,
                     "stats": comfy_stats,
+                },
+                "auth": {
+                    "enabled": STATE.settings.auth_enabled,
+                    "user": user.get("username"),
+                    "role": user.get("role"),
+                },
+                "retention": {
+                    "cleanup_enabled": STATE.settings.cleanup_enabled,
+                    "ttl_hours": STATE.settings.image_ttl_hours,
                 },
                 "models": STATE.models,
                 "default_checkpoint": choose_default_checkpoint(STATE.models),
@@ -532,6 +659,109 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # -- auth endpoints ----------------------------------------------------
+    def api_auth_get(self) -> None:
+        user = self.current_user()
+        if not user:
+            self.send_json({"user": None})
+            return
+        self.send_json({"user": {"username": user.get("username"), "role": user.get("role")}})
+
+    def api_auth_post(self) -> None:
+        if not STATE.settings.auth_enabled:
+            self.send_json({"error": "Auth is disabled on this instance."}, status=400)
+            return
+        body = self.read_json()
+        action = str(body.get("action") or "login")
+        username = str(body.get("username") or "").strip()
+        password = str(body.get("password") or "")
+
+        if action == "setup":
+            if auth.has_admin():
+                self.send_json({"error": "Admin already exists."}, status=400)
+                return
+            if not username or len(password) < 4:
+                self.send_json({"error": "Username and a 4+ character password are required."}, status=400)
+                return
+            auth.create_user(username, password, "admin")
+            token = auth.create_session(username)
+            self.send_json({"ok": True, "role": "admin"}, set_cookie=self.set_session_cookie(token))
+            return
+
+        if action == "register":
+            invite = str(body.get("invite") or "")
+            if not username or len(password) < 4 or not invite:
+                self.send_json({"error": "Username, 4+ char password, and invite code are required."}, status=400)
+                return
+            if not auth.use_invite(invite, username):
+                self.send_json({"error": "Invalid or already-used invite code."}, status=400)
+                return
+            try:
+                auth.create_user(username, password, "user")
+            except ValueError as exc:
+                self.send_json({"error": str(exc)}, status=400)
+                return
+            token = auth.create_session(username)
+            self.send_json({"ok": True, "role": "user"}, set_cookie=self.set_session_cookie(token))
+            return
+
+        # default: login
+        user = auth.verify_password(username, password)
+        if not user:
+            self.send_json({"error": "Invalid credentials."}, status=401)
+            return
+        token = auth.create_session(username)
+        self.send_json({"ok": True, "role": user.get("role")}, set_cookie=self.set_session_cookie(token))
+
+    def api_auth_delete(self) -> None:
+        auth.destroy_session(self.session_token())
+        expired = f"{auth.SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0"
+        self.send_json({"ok": True}, set_cookie=expired)
+
+    # -- admin endpoints ---------------------------------------------------
+    def api_admin_get(self) -> None:
+        users = [
+            {"username": u.get("username"), "role": u.get("role"), "created_at": u.get("created_at")}
+            for u in auth.get_users()
+        ]
+        self.send_json(
+            {
+                "users": users,
+                "invites": auth.list_invites(),
+                "retention": {
+                    "cleanup_enabled": STATE.settings.cleanup_enabled,
+                    "ttl_hours": STATE.settings.image_ttl_hours,
+                },
+            }
+        )
+
+    def api_admin_post(self) -> None:
+        user = self.current_user()
+        body = self.read_json()
+        action = str(body.get("action") or "")
+
+        if action == "invite":
+            code = auth.create_invite(user.get("username", "admin"))
+            self.send_json({"code": code})
+            return
+        if action == "deleteUser":
+            target = str(body.get("username") or "")
+            if target == user.get("username"):
+                self.send_json({"error": "You cannot delete your own account."}, status=400)
+                return
+            auth.delete_user(target)
+            self.send_json({"ok": True})
+            return
+        if action == "revokeInvite":
+            auth.revoke_invite(str(body.get("code") or ""))
+            self.send_json({"ok": True})
+            return
+        if action == "cleanup":
+            result = run_cleanup(STATE, STATE.settings.image_ttl_hours)
+            self.send_json({"ok": True, **result})
+            return
+        self.send_json({"error": "Unknown admin action."}, status=400)
+
 
 def extract_images(history_record: dict) -> list[dict]:
     images: list[dict] = []
@@ -564,12 +794,24 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default=os.environ.get("PRISM_DEVICE", "auto"))
     parser.add_argument("--start-comfy", action="store_true", default=os.environ.get("PRISM_AUTO_START_COMFY") == "1")
     parser.add_argument("--open", action="store_true", default=os.environ.get("PRISM_OPEN_BROWSER") == "1")
+    parser.add_argument("--server", action="store_true", default=env_bool("PRISM_SERVER", False),
+                        help="Server mode: enables auth and image cleanup by default.")
+    auth_group = parser.add_mutually_exclusive_group()
+    auth_group.add_argument("--auth", dest="auth", action="store_true", default=None,
+                            help="Require login (admin + invite codes).")
+    auth_group.add_argument("--no-auth", dest="auth", action="store_false",
+                            help="Disable login even in server mode.")
+    parser.add_argument("--image-ttl-hours", type=float, default=float(os.environ.get("PRISM_IMAGE_TTL_HOURS", "24")))
+    parser.add_argument("--no-cleanup", dest="cleanup", action="store_false", default=None,
+                        help="Disable automatic image cleanup.")
     return parser.parse_args()
 
 
 def main() -> None:
     global STATE
     args = parse_args()
+    auth_enabled = args.auth if args.auth is not None else args.server
+    cleanup_enabled = args.cleanup if args.cleanup is not None else args.server
     settings = Settings(
         app_host=args.app_host,
         app_port=args.app_port,
@@ -579,20 +821,41 @@ def main() -> None:
         device=args.device,
         auto_start_comfy=args.start_comfy,
         open_browser=args.open,
+        server_mode=args.server,
+        auth_enabled=auth_enabled,
+        image_ttl_hours=args.image_ttl_hours,
+        cleanup_enabled=cleanup_enabled,
     )
     DATA_DIR.mkdir(exist_ok=True)
     LOG_DIR.mkdir(exist_ok=True)
     STATE = AppState(settings)
-    atexit.register(STATE.stop_comfy)
+
+    if settings.auth_enabled:
+        auth.auto_setup_admin()
+
+    def on_exit() -> None:
+        STATE.stop_comfy()
+        log_service_event("STOPPED", settings)
+
+    atexit.register(on_exit)
     signal.signal(signal.SIGINT, send_signal)
     signal.signal(signal.SIGTERM, send_signal)
+    log_service_event("STARTED", settings)
     maybe_start_comfy(STATE)
+
+    if settings.cleanup_enabled:
+        start_cleanup_thread(STATE, settings.image_ttl_hours)
 
     address = (settings.app_host, settings.app_port)
     httpd = ThreadingHTTPServer(address, Handler)
     url = f"http://{settings.app_host}:{settings.app_port}"
     print(f"Prism running at {url}", flush=True)
     print(f"ComfyUI: {settings.comfy_url}", flush=True)
+    if settings.auth_enabled:
+        needs = "setup required" if not auth.has_admin() else "login required"
+        print(f"Auth: enabled ({needs})", flush=True)
+    if settings.cleanup_enabled:
+        print(f"Cleanup: images deleted after {settings.image_ttl_hours}h", flush=True)
     if settings.open_browser:
         webbrowser.open(url)
     httpd.serve_forever()
