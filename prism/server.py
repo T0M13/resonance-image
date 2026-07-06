@@ -29,11 +29,12 @@ from prism.model_registry import (
     QUALITY_PRESETS,
     RECOMMENDED_MODELS,
     STYLE_PRESETS,
+    choose_checkpoint_for_style,
     choose_default_checkpoint,
     choose_default_upscaler,
     scan_models,
 )
-from prism.prompt_magic import build_negative, enhance_prompt, parse_prompt
+from prism.prompt_magic import build_negative, enhance_prompt, normalize_style, parse_prompt
 from prism.retention import run_cleanup, start_cleanup_thread
 from prism.settings import DATA_DIR, LOG_DIR, STATIC_DIR, Settings, env_bool, resolve_comfy_path
 from prism.workflows import (
@@ -75,7 +76,7 @@ class AppState:
         if not self.jobs_path.exists():
             return {}
         try:
-            return json.loads(self.jobs_path.read_text(encoding="utf-8"))
+            return json.loads(self.jobs_path.read_text(encoding="utf-8-sig"))
         except (OSError, json.JSONDecodeError):
             return {}
 
@@ -208,6 +209,64 @@ def upload_data_url(data_url: str, name: str) -> str:
     return f"{subfolder}/{up_name}" if subfolder else up_name
 
 
+def _has_body_value(body: dict, key: str) -> bool:
+    value = body.get(key)
+    return value is not None and value != ""
+
+
+def _as_string_list(value: object) -> list[str]:
+    if value is None:
+        return []
+    items = value if isinstance(value, list) else str(value).split(",")
+    return [str(item).strip() for item in items if str(item).strip()]
+
+
+def _unique_strings(items: list[str]) -> list[str]:
+    seen: set[str] = set()
+    result: list[str] = []
+    for item in items:
+        key = item.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(item)
+    return result
+
+
+def _resolve_style(body: dict, plan) -> str:
+    body_style = normalize_style(str(body.get("style") or "auto"))
+    if plan.has_flag("style"):
+        style = plan.style
+    elif body_style != "auto":
+        style = body_style
+    else:
+        style = plan.style or "auto"
+    return style if style in STYLE_PRESETS else "auto"
+
+
+def _safe_comfy_image_path(image: dict) -> Path | None:
+    """Resolve a Comfy image record to a managed local file, or None if unsafe."""
+    folder_type = str(image.get("type") or "output")
+    roots = {
+        "output": DATA_DIR / "comfy-output",
+        "temp": DATA_DIR / "comfy-temp",
+        "input": DATA_DIR / "comfy-input",
+    }
+    base = roots.get(folder_type)
+    filename = str(image.get("filename") or "")
+    if base is None or not filename:
+        return None
+    subfolder = str(image.get("subfolder") or "")
+    try:
+        target = (base / subfolder / filename).resolve()
+        resolved_base = base.resolve()
+    except OSError:
+        return None
+    if target != resolved_base and resolved_base in target.parents:
+        return target
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Prism/0.3"
 
@@ -231,8 +290,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:  # noqa: N802
         try:
-            if urlparse(self.path).path == "/api/auth":
+            path = urlparse(self.path).path
+            if path == "/api/auth":
                 return self.api_auth_delete()
+            if self.gate(path) is None:
+                return
+            if path.startswith("/api/jobs/"):
+                return self.api_job_delete(path.rsplit("/", 1)[-1])
             self.send_error(404)
         except Exception as exc:  # noqa: BLE001
             self.send_json({"error": str(exc)}, status=500)
@@ -320,6 +384,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_generate()
         if path == "/api/upscale":
             return self.api_upscale()
+        if path == "/api/open-output-folder":
+            if self.gate(path, admin=True) is None:
+                return
+            return self.api_open_output_folder()
         if path == "/api/refresh-models":
             STATE.refresh_models()
             return self.api_status()
@@ -422,6 +490,24 @@ class Handler(BaseHTTPRequestHandler):
             jobs = sorted(STATE.jobs.values(), key=lambda item: item.get("created_at", 0), reverse=True)
         self.send_json({"jobs": jobs[:100]})
 
+    def api_open_output_folder(self) -> None:
+        if STATE.settings.server_mode:
+            self.send_json({"error": "Open folder is only available in local desktop mode."}, status=400)
+            return
+        output_dir = DATA_DIR / "comfy-output"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            if STATE.settings.is_windows:
+                os.startfile(output_dir)  # type: ignore[attr-defined]
+            elif platform.system().lower() == "darwin":
+                subprocess.Popen(["open", str(output_dir)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                subprocess.Popen(["xdg-open", str(output_dir)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as exc:
+            self.send_json({"error": f"Could not open output folder: {exc}"}, status=500)
+            return
+        self.send_json({"ok": True, "path": str(output_dir)})
+
     def api_generate(self) -> None:
         body = self.read_json()
         if not STATE.client.is_up():
@@ -434,29 +520,36 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         plan = parse_prompt(raw_prompt)
-        style = str(body.get("style") or plan.style or "auto")
+        style = _resolve_style(body, plan)
         quality_id = str(body.get("quality") or "balanced")
         quality = QUALITY_PRESETS.get(quality_id, QUALITY_PRESETS["balanced"])
-        checkpoint = str(body.get("checkpoint") or plan.model or choose_default_checkpoint(STATE.models) or "")
+        checkpoint_source = plan.model if plan.has_flag("model") else body.get("checkpoint")
+        checkpoint = str(checkpoint_source or choose_checkpoint_for_style(STATE.models, style) or choose_default_checkpoint(STATE.models) or "")
         if not checkpoint:
             self.send_json({"error": "No checkpoint model found in ComfyUI/models/checkpoints."}, status=400)
             return
 
-        width = int(body.get("width") or plan.width)
-        height = int(body.get("height") or plan.height)
-        if style in STYLE_PRESETS and not body.get("width") and not body.get("height"):
-            width, height = STYLE_PRESETS[style].get("size", [width, height])
-        seed = int(body.get("seed") or plan.seed)
-        steps = int(body.get("steps") or plan.steps or quality["steps"])
-        cfg = float(body.get("cfg") or plan.cfg or quality["cfg"])
+        if plan.has_size_flag():
+            width, height = plan.width, plan.height
+        elif _has_body_value(body, "width") or _has_body_value(body, "height"):
+            width = int(body.get("width") or plan.width)
+            height = int(body.get("height") or plan.height)
+        elif style in STYLE_PRESETS:
+            width, height = STYLE_PRESETS[style].get("size", [plan.width, plan.height])
+        else:
+            width, height = plan.width, plan.height
+        seed = int(plan.seed if plan.has_flag("seed") else body.get("seed") or plan.seed)
+        steps = int(plan.steps if plan.has_flag("steps") and plan.steps is not None else body.get("steps") or plan.steps or quality["steps"])
+        cfg = float(plan.cfg if plan.has_flag("cfg") and plan.cfg is not None else body.get("cfg") or plan.cfg or quality["cfg"])
         sampler = str(body.get("sampler") or quality["sampler"])
         scheduler = str(body.get("scheduler") or quality["scheduler"])
         batch_size = int(body.get("batch_size") or plan.batch_size)
-        denoise = float(body.get("denoise") or plan.denoise)
-        loras = [item for item in body.get("loras", plan.loras) if item]
+        denoise = float(plan.denoise if plan.has_flag("denoise") else body.get("denoise") or plan.denoise)
+        loras = _unique_strings(plan.loras + _as_string_list(body.get("loras")))
 
         positive = enhance_prompt(plan.prompt, style)
-        negative = build_negative(str(body.get("negative") or plan.negative), style)
+        custom_negative = ", ".join(part for part in [plan.negative.strip(), str(body.get("negative") or "").strip()] if part)
+        negative = build_negative(custom_negative, style)
         job_id = uuid.uuid4().hex
         filename_prefix = f"prism_{job_id[:10]}"
 
@@ -535,6 +628,7 @@ class Handler(BaseHTTPRequestHandler):
             "prompt_id": prompt_id,
             "status": "queued",
             "created_at": time.time(),
+            "user": (self.current_user() or {}).get("username") if STATE.settings.auth_enabled else None,
             "prompt": raw_prompt,
             "positive": positive,
             "negative": negative,
@@ -558,6 +652,33 @@ class Handler(BaseHTTPRequestHandler):
             STATE.jobs[job_id] = job
         STATE.save_jobs()
         self.send_json({"job": job})
+
+    def api_job_delete(self, job_id: str) -> None:
+        user = self.current_user() or {}
+        with STATE.lock:
+            job = STATE.jobs.get(job_id)
+            if not job:
+                self.send_json({"error": "Job not found."}, status=404)
+                return
+            owner = job.get("user")
+            if STATE.settings.auth_enabled and user.get("role") != "admin" and owner != user.get("username"):
+                self.send_json({"error": "You can only delete your own images."}, status=403)
+                return
+            STATE.jobs.pop(job_id, None)
+        STATE.save_jobs()
+
+        removed_files = 0
+        for image in job.get("images") or []:
+            path = _safe_comfy_image_path(image)
+            if not path:
+                continue
+            try:
+                if path.exists() and path.is_file():
+                    path.unlink()
+                    removed_files += 1
+            except OSError:
+                continue
+        self.send_json({"ok": True, "removed_jobs": 1, "removed_files": removed_files})
 
     def api_upscale(self) -> None:
         body = self.read_json()
@@ -599,6 +720,7 @@ class Handler(BaseHTTPRequestHandler):
             "prompt_id": queued.get("prompt_id"),
             "status": "queued",
             "created_at": time.time(),
+            "user": (self.current_user() or {}).get("username") if STATE.settings.auth_enabled else None,
             "prompt": f"Upscale ({upscale_model}): {filename}",
             "mode": "upscale",
             "checkpoint": upscale_model,
@@ -692,6 +814,9 @@ class Handler(BaseHTTPRequestHandler):
             invite = str(body.get("invite") or "")
             if not username or len(password) < 4 or not invite:
                 self.send_json({"error": "Username, 4+ char password, and invite code are required."}, status=400)
+                return
+            if auth.find_user(username):
+                self.send_json({"error": "Username already exists"}, status=400)
                 return
             if not auth.use_invite(invite, username):
                 self.send_json({"error": "Invalid or already-used invite code."}, status=400)
@@ -810,8 +935,8 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     global STATE
     args = parse_args()
-    auth_enabled = args.auth if args.auth is not None else args.server
-    cleanup_enabled = args.cleanup if args.cleanup is not None else args.server
+    auth_enabled = args.auth if args.auth is not None else env_bool("PRISM_AUTH", args.server)
+    cleanup_enabled = args.cleanup if args.cleanup is not None else env_bool("PRISM_CLEANUP", args.server)
     settings = Settings(
         app_host=args.app_host,
         app_port=args.app_port,

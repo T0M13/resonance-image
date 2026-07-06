@@ -92,6 +92,7 @@ $serverArgs = @(
 if ($resolvedComfy) { $serverArgs += @("--comfy-path", $resolvedComfy) }
 if (-not $NoComfy) { $serverArgs += "--start-comfy" }
 if (-not $NoBrowser) { $serverArgs += "--open" }
+if ($Server) { $serverArgs += "--server" }
 
 Write-Host "Prism launcher" -ForegroundColor Magenta
 Write-Host "  app:    http://$listen`:$AppPort"
@@ -126,7 +127,7 @@ foreach ($i in 1..150) {
   Start-Sleep -Seconds 1
   if ($proc.HasExited) { break }
   try {
-    $r = Invoke-WebRequest -Uri "http://127.0.0.1:$AppPort/api/status" -UseBasicParsing -TimeoutSec 6
+    $r = Invoke-WebRequest -Uri "http://127.0.0.1:$AppPort/api/auth/status" -UseBasicParsing -TimeoutSec 6
     if ($r.StatusCode -eq 200) { $ready = $true; break }
   } catch { }
 }

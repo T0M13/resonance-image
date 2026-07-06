@@ -9,10 +9,11 @@ COMFY_PATH="${PRISM_COMFYUI_PATH:-${COMFYUI_PATH:-}}"
 LISTEN="127.0.0.1"
 OPEN_BROWSER="1"
 START_COMFY="1"
+SERVER_MODE="0"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --server) LISTEN="0.0.0.0"; shift ;;
+    --server) LISTEN="0.0.0.0"; SERVER_MODE="1"; shift ;;
     --no-browser) OPEN_BROWSER="0"; shift ;;
     --no-comfy) START_COMFY="0"; shift ;;
     --device) DEVICE="$2"; shift 2 ;;
@@ -60,6 +61,9 @@ if [[ "$START_COMFY" == "1" ]]; then
 fi
 if [[ "$OPEN_BROWSER" == "1" ]]; then
   ARGS+=(--open)
+fi
+if [[ "$SERVER_MODE" == "1" ]]; then
+  ARGS+=(--server)
 fi
 
 echo "Prism launcher"

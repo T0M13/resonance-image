@@ -26,10 +26,10 @@ The user wants lightweight setup across Windows PCs and Linux servers. A static 
 
 - `build_txt2img_workflow`
 - `build_img2img_workflow`
-- `build_merge_workflow` — scales two images to the target size (`ImageScale`),
+- `build_merge_workflow` - scales two images to the target size (`ImageScale`),
   blends them (`ImageBlend`), encodes to latent, and refines with the sampler so
   the two references fuse under the prompt.
-- `build_upscale_workflow` — `LoadImage` -> `UpscaleModelLoader` ->
+- `build_upscale_workflow` - `LoadImage` -> `UpscaleModelLoader` ->
   `ImageUpscaleWithModel` -> `SaveImage`.
 
 All builders optionally stack LoRAs via `_add_loras` (chained `LoraLoader` nodes).

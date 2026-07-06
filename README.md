@@ -11,16 +11,18 @@ Prism gives ComfyUI a simple prompt-first web UI: type an idea, pick a style and
 - Auto-detects NVIDIA GPU vs CPU-safe mode in the launcher
 - First-run self-check (preflight) that reports Python, ComfyUI, and installed models before starting
 - Three generation modes in the web UI:
-  - **Text → Image** (txt2img)
-  - **Image → Image** (img2img upload with denoise control)
-  - **Merge Two** — blend two reference images and harmonize them with a prompt
+  - **Text -> Image** (txt2img)
+  - **Image -> Image** (img2img upload with denoise control)
+  - **Merge Two** - blend two reference images and harmonize them with a prompt
 - **Upscale 4x** button on any finished image (uses `4x-UltraSharp` / ESRGAN)
-- **LoRA picker** in the UI — combine any installed LoRAs with a click
+- Delete button on each gallery job, plus local **Open folder** for outputs
+- **LoRA picker** in the UI - combine any installed LoRAs with a click
+- Resonance-style composer: one big prompt field first, advanced controls behind **Options**, **Generate image** below it, and Help/Admin panels in the header
 - Midjourney-style prompt flags: `--ar`, `--w`, `--h`, `--seed`, `--steps`, `--cfg`, `--style`, `--negative`, `--batch`, `--lora`, `--denoise`
 - Style presets for photoreal, characters, landscapes, icons, game assets, sprite sheets, cartoon, and adult-only work
 - Model scanner for checkpoints, LoRAs, VAEs, ControlNet, upscalers, text encoders, Flux-style diffusion models, and style models
 - Persistent local job history in `data/jobs.json`, gallery with a reuse-prompt shortcut
-- **Server mode**: login (admin + single-use invite codes) and automatic image cleanup after 24h — see [docs/server.md](docs/server.md)
+- **Server mode**: login (admin + single-use invite codes) and automatic image cleanup after 24h - see [docs/server.md](docs/server.md)
 - Dark amber/gold web UI, still zero runtime dependencies (Python standard library + static HTML/CSS/JS)
 
 Full walkthrough and prompt cookbook: **[docs/usage.md](docs/usage.md)**.
@@ -57,7 +59,15 @@ Stop:
 powershell.exe -ExecutionPolicy Bypass -NoProfile -File .\stop.ps1
 ```
 
-## Linux / Server Start
+## Server Start
+
+Windows:
+
+```powershell
+powershell.exe -ExecutionPolicy Bypass -NoProfile -File .\start.ps1 -Server
+```
+
+Linux:
 
 ```bash
 chmod +x start.sh stop.sh
@@ -66,7 +76,7 @@ chmod +x start.sh stop.sh
 
 `--server` binds all interfaces and turns on **login** (admin + invite codes) and
 **24h image cleanup**. On first visit you create the admin at `/setup`, then invite
-users from the admin panel. Full guide: **[docs/server.md](docs/server.md)**.
+users from the **Admin** button in the header (or `/admin`). Full guide: **[docs/server.md](docs/server.md)**.
 
 Open:
 
@@ -115,9 +125,11 @@ The web UI is a thin client over these endpoints (all local):
 | GET | `/api/status` | ComfyUI state, installed models, styles, defaults |
 | GET | `/api/gallery` | Recent jobs |
 | GET | `/api/jobs/{id}` | One job, polled until `done`/`failed` |
+| DELETE | `/api/jobs/{id}` | Delete a job and its managed output files |
 | GET | `/api/view?filename=...` | Proxy a ComfyUI output image |
 | POST | `/api/generate` | Queue txt2img / img2img / merge (JSON body) |
 | POST | `/api/upscale` | Upscale an existing image 4x |
+| POST | `/api/open-output-folder` | Open `data/comfy-output` on the local desktop |
 | POST | `/api/refresh-models` | Re-scan model folders |
 | GET/POST/DELETE | `/api/auth` | Session: login / register / setup / logout (server mode) |
 | GET/POST | `/api/admin` | Admin: list/create invites, users, run cleanup (admin only) |

@@ -1,6 +1,6 @@
 import unittest
 
-from prism.prompt_magic import parse_prompt, size_from_aspect
+from prism.prompt_magic import enhance_prompt, parse_prompt, size_from_aspect
 
 
 class PromptMagicTests(unittest.TestCase):
@@ -16,6 +16,22 @@ class PromptMagicTests(unittest.TestCase):
         self.assertEqual(plan.steps, 12)
         self.assertEqual(plan.cfg, 6)
         self.assertEqual(plan.style, "landscape")
+        self.assertTrue(plan.has_size_flag())
+        self.assertTrue(plan.has_flag("style"))
+
+    def test_parse_multiword_negative_and_style_alias(self):
+        plan = parse_prompt("a robot gardener --style sprite sheet --negative flower sheet, missing robot")
+        self.assertEqual(plan.prompt, "a robot gardener")
+        self.assertEqual(plan.style, "sprite_sheet")
+        self.assertEqual(plan.negative, "flower sheet, missing robot")
+
+    def test_infers_sprite_sheet_from_walk_cycle(self):
+        plan = parse_prompt("tiny robot gardener 8 directional walk cycle")
+        self.assertEqual(plan.style, "sprite_sheet")
+
+    def test_sprite_prompt_preserves_subject(self):
+        prompt = enhance_prompt("A tiny robot gardener sprite sheet, 8 directional walk cycle", "sprite_sheet")
+        self.assertIn("same tiny robot gardener repeated across every frame", prompt)
 
 
 if __name__ == "__main__":

@@ -9,117 +9,182 @@
   </head>
   <body>
     <header class="topbar glass">
-      <div class="brand">
-        <span class="logo">
-          <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path d="M15 7 L24 23 L6 23 Z" stroke="#1a1206" stroke-width="2" stroke-linejoin="round" />
-            <path d="M2 16 H9" stroke="#1a1206" stroke-width="2" stroke-linecap="round" />
-            <path d="M18 15 H30" stroke="#fff7e6" stroke-width="1.6" stroke-linecap="round" />
-            <path d="M18 18 H29" stroke="#fffdf5" stroke-width="1.6" stroke-linecap="round" />
-            <path d="M18 21 H28" stroke="#fff2cc" stroke-width="1.6" stroke-linecap="round" />
-          </svg>
-        </span>
-        <div>
-          <h1>Prism</h1>
-          <p id="runtimeLine" class="tagline">Starting...</p>
+      <div class="wrap bar">
+        <div class="brand">
+          <span class="logo">
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M15 7 L24 23 L6 23 Z" stroke="#1a1206" stroke-width="2" stroke-linejoin="round" />
+              <path d="M2 16 H9" stroke="#1a1206" stroke-width="2" stroke-linecap="round" />
+              <path d="M18 15 H30" stroke="#fff7e6" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M18 18 H29" stroke="#fffdf5" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M18 21 H28" stroke="#fff2cc" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="brand-name">Prism</span>
         </div>
-      </div>
-      <div class="topbar-right">
-        <div class="status-pill" id="comfyStatus">ComfyUI</div>
-        <div class="user-menu hidden" id="userMenu">
-          <button class="user-chip" id="userChip" type="button">
-            <span class="dot" id="userDot">?</span>
-            <span id="userName">user</span>
-          </button>
-          <div class="menu glass hidden" id="userDropdown">
-            <a href="/admin" id="adminLink" class="hidden">Admin panel</a>
-            <button type="button" id="logoutBtn">Sign out</button>
-          </div>
+        <div class="topbar-right">
+          <button id="helpBtn" class="ghost-btn" type="button">How to use</button>
+          <button id="adminBtn" class="ghost-btn hidden" type="button">Admin</button>
+          <button id="logoutBtn" class="ghost-btn hidden" type="button">Sign out</button>
+          <span id="userName" class="user-name hidden"></span>
+          <span class="status-dot" id="statusDot" title="ComfyUI"></span>
         </div>
       </div>
     </header>
 
-    <main class="shell">
-      <section class="composer">
-        <textarea id="prompt" rows="4" spellcheck="false" placeholder="A moonlit castle on a cliff, cinematic, detailed --ar 16:9"></textarea>
+    <!-- How to use (toggled) -->
+    <section id="helpPanel" class="panel-wrap hidden">
+      <div class="wrap">
+        <div class="glass panel">
+          <h3>How to use</h3>
+          <ol class="help-list">
+            <li><b>Describe an image</b> in the box and hit <b>Generate image</b>. Plain language works.</li>
+            <li><b>Options</b> - open it for style, model, quality, size, image-to-image, merge, LoRAs, seed and more.</li>
+            <li><b>Random idea</b> drops in a ready-made prompt to get you started.</li>
+            <li>On any finished image: <b>Upscale 4x</b>, <b>Reuse prompt</b>, <b>Download</b>, or click the image to zoom.</li>
+          </ol>
 
-        <div class="toolbar" id="styles"></div>
+          <div class="help-sub">Modes (in Options)</div>
+          <ul class="help-bullets">
+            <li><b>Text -&gt; Image</b> - generate from your words.</li>
+            <li><b>Image -&gt; Image</b> - upload a picture; the prompt reworks it (lower Denoise = lighter touch).</li>
+            <li><b>Merge Two</b> - upload two pictures; they blend and fuse under the prompt.</li>
+          </ul>
 
-        <div class="controls">
-          <label>
-            Mode
-            <select id="mode">
-              <option value="txt2img" selected>Text → Image</option>
-              <option value="img2img">Image → Image</option>
-              <option value="merge">Merge Two</option>
-            </select>
-          </label>
-          <label>
-            Model
-            <select id="checkpoint"></select>
-          </label>
-          <label>
-            Quality
-            <select id="quality">
-              <option value="fast">Fast</option>
-              <option value="balanced" selected>Balanced</option>
-              <option value="high">High</option>
-              <option value="cpu">CPU Safe</option>
-            </select>
-          </label>
-          <label>
-            Width
-            <input id="width" type="number" min="384" max="1536" step="64" value="1024" />
-          </label>
-          <label>
-            Height
-            <input id="height" type="number" min="384" max="1536" step="64" value="1024" />
-          </label>
+          <div class="help-sub">Prompt examples</div>
+          <div class="help-ex">a heroic fox knight in ornate armor, enchanted forest, full body, cinematic rim light --ar 2:3 --style character</div>
+          <div class="help-ex">sweeping alpine valley at golden hour, drifting mist, layered peaks --ar 16:9 --style landscape</div>
+          <div class="help-ex">studio product photo of a crystal prism refracting a rainbow onto white marble --style photoreal</div>
+
+          <div class="help-sub">Prompt flags</div>
+          <p class="muted">Append: <code>--ar 16:9</code> | <code>--seed 42</code> | <code>--steps 32</code> | <code>--cfg 6</code> | <code>--style icon</code> | <code>--negative blurry</code> | <code>--lora name.safetensors</code></p>
+
+          <div class="help-sub">Accounts &amp; server</div>
+          <p class="muted" id="accountsHelp">This local instance has no login. Run <code>start.ps1 -Server</code> or <code>start.sh --server</code> to require an admin login and invite codes, and auto-delete images after 24h.</p>
         </div>
+      </div>
+    </section>
 
-        <div class="image-inputs hidden" id="imageInputs">
-          <label class="file-slot">
-            <span id="sourceLabelA">Source Image</span>
-            <input id="sourceImage" type="file" accept="image/*" />
-            <div id="uploadPreview" class="upload-preview hidden"></div>
-          </label>
-          <label class="file-slot hidden" id="slotB">
-            Second Image
-            <input id="sourceImageB" type="file" accept="image/*" />
-            <div id="uploadPreviewB" class="upload-preview hidden"></div>
-          </label>
+    <!-- Admin (toggled) -->
+    <section id="adminPanel" class="panel-wrap hidden">
+      <div class="wrap">
+        <div class="glass panel">
+          <div class="panel-head">
+            <h3>Admin</h3>
+            <span class="muted" id="adminHint"></span>
+          </div>
+
+          <div class="admin-block">
+            <div class="admin-sub">Invite codes</div>
+            <p class="muted">Generate a one-time code so someone can register an account.</p>
+            <div class="inline-actions">
+              <button type="button" class="primary sm" id="genInvite">Generate invite</button>
+            </div>
+            <div id="invites"></div>
+          </div>
+
+          <div class="admin-block">
+            <div class="admin-sub">Users</div>
+            <div id="users"></div>
+          </div>
+
+          <div class="admin-block">
+            <div class="admin-sub">Retention</div>
+            <p class="muted" id="retentionInfo">-</p>
+            <div class="inline-actions">
+              <button type="button" class="ghost-btn" id="cleanupNow">Clean up now</button>
+              <span class="muted" id="cleanupMsg"></span>
+            </div>
+          </div>
         </div>
+      </div>
+    </section>
 
-        <details class="advanced">
-          <summary>Options</summary>
+    <main class="wrap main">
+      <section class="composer glass">
+        <textarea id="prompt" class="composer-input" rows="3" spellcheck="false"
+          placeholder="Describe an image... e.g. a moonlit castle on a cliff, cinematic, detailed --ar 16:9"></textarea>
+
+        <!-- Everything else lives here, hidden until Options is opened -->
+        <div class="options hidden" id="options">
+          <div class="toolbar" id="styles"></div>
+
           <div class="controls">
+            <label>
+              Mode
+              <select id="mode">
+                <option value="txt2img" selected>Text -&gt; Image</option>
+                <option value="img2img">Image -&gt; Image</option>
+                <option value="merge">Merge Two</option>
+              </select>
+            </label>
+            <label>
+              Model
+              <select id="checkpoint"></select>
+            </label>
+            <label>
+              Quality
+              <select id="quality">
+                <option value="fast">Fast</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="high">High</option>
+                <option value="cpu">CPU Safe</option>
+              </select>
+            </label>
+            <label>
+              Width
+              <input id="width" type="number" min="384" max="1536" step="64" value="1024" />
+            </label>
+            <label>
+              Height
+              <input id="height" type="number" min="384" max="1536" step="64" value="1024" />
+            </label>
             <label>
               Seed
               <input id="seed" type="number" placeholder="random" />
             </label>
+          </div>
+
+          <div class="image-inputs hidden" id="imageInputs">
+            <label class="file-slot">
+              <span id="sourceLabelA">Source Image</span>
+              <input id="sourceImage" type="file" accept="image/*" />
+              <div id="uploadPreview" class="upload-preview hidden"></div>
+            </label>
+            <label class="file-slot hidden" id="slotB">
+              Second Image
+              <input id="sourceImageB" type="file" accept="image/*" />
+              <div id="uploadPreviewB" class="upload-preview hidden"></div>
+            </label>
+          </div>
+
+          <div class="controls two">
             <label>
               Denoise
               <input id="denoise" type="number" min="0.05" max="1" step="0.05" value="0.75" />
             </label>
             <label id="blendWrap" class="hidden">
-              Blend A↔B
+              Blend A/B
               <input id="blend" type="range" min="0" max="1" step="0.05" value="0.5" />
             </label>
-            <label>
+            <label class="full">
               Negative
-              <input id="negative" type="text" placeholder="extra things to avoid" />
+              <input id="negative" type="text" placeholder="things to avoid" />
             </label>
           </div>
+
           <div class="loras-block">
             <span class="loras-title">LoRAs</span>
             <div id="loras" class="loras"></div>
           </div>
-        </details>
+        </div>
 
-        <div class="actions">
-          <button id="randomBtn" type="button" class="secondary">Random</button>
-          <button id="refreshBtn" type="button" class="secondary">Refresh Models</button>
-          <button id="generateBtn" type="button" class="primary">Create</button>
+        <div class="composer-actions">
+          <div class="composer-links">
+            <button type="button" id="optionsToggle">Options</button>
+            <button type="button" id="randomBtn">Random idea</button>
+          </div>
+          <button id="generateBtn" type="button" class="primary">Generate image</button>
         </div>
         <p id="message" class="message"></p>
       </section>
@@ -128,18 +193,22 @@
     </main>
 
     <template id="jobTemplate">
-      <article class="job">
+      <article class="job glass">
         <div class="job-head">
           <div>
             <h2></h2>
             <p class="meta"></p>
           </div>
-          <span class="job-status"></span>
+          <div class="job-head-actions">
+            <span class="job-status"></span>
+            <button type="button" class="icon-btn delete-btn" title="Delete image" aria-label="Delete image">x</button>
+          </div>
         </div>
         <div class="images"></div>
         <div class="job-actions">
-          <button type="button" class="secondary upscale-btn hidden">Upscale 4x</button>
-          <button type="button" class="secondary reuse-btn hidden">Reuse Prompt</button>
+          <button type="button" class="ghost-btn upscale-btn hidden">Upscale 4x</button>
+          <button type="button" class="ghost-btn reuse-btn hidden">Reuse prompt</button>
+          <button type="button" class="ghost-btn open-folder-btn hidden">Open folder</button>
         </div>
         <details class="job-details">
           <summary>Details</summary>
@@ -147,6 +216,23 @@
         </details>
       </article>
     </template>
+
+    <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Image preview">
+      <div class="lightbox-bar">
+        <div class="lightbox-title" id="lightboxTitle"></div>
+        <div class="lightbox-actions">
+          <button type="button" class="ghost-btn lightbox-zoom-out" id="lightboxZoomOut" aria-label="Zoom out">-</button>
+          <span class="lightbox-zoom" id="lightboxZoom">100%</span>
+          <button type="button" class="ghost-btn lightbox-zoom-in" id="lightboxZoomIn" aria-label="Zoom in">+</button>
+          <button type="button" class="ghost-btn" id="lightboxReset">Reset</button>
+          <a class="ghost-btn" id="lightboxDownload" href="#" download>Download</a>
+          <button type="button" class="icon-btn" id="lightboxClose" aria-label="Close preview">x</button>
+        </div>
+      </div>
+      <div class="lightbox-stage" id="lightboxStage">
+        <img id="lightboxImage" alt="" />
+      </div>
+    </div>
 
     <script src="/static/app.js"></script>
   </body>

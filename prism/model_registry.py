@@ -73,9 +73,9 @@ STYLE_PRESETS = {
     },
     "sprite_sheet": {
         "label": "Sprite Sheet",
-        "terms": "2D sprite sheet, orthographic view, repeated character poses in a clean grid, transparent-background friendly, pixel-art readable",
-        "negative": "uneven grid, merged poses, random camera angles, messy background",
-        "size": [1216, 832],
+        "terms": "2D sprite sheet, orthographic game-art view, evenly spaced animation frames in a clean grid, consistent subject design across frames, full subject visible in each cell, transparent-background friendly, pixel-art readable",
+        "negative": "uneven grid, merged poses, random camera angles, messy background, missing requested subject, inconsistent subject, cropped frames, labels, text",
+        "size": [1280, 832],
     },
     "cartoon": {
         "label": "Cartoon",
@@ -208,6 +208,28 @@ def choose_default_checkpoint(models: dict[str, list[dict]]) -> str | None:
             if item.lower() in name.lower():
                 return name
     return checkpoints[0]
+
+
+def choose_checkpoint_for_style(models: dict[str, list[dict]], style: str) -> str | None:
+    checkpoints = [item["name"] for item in models.get("checkpoints", [])]
+    usable = [name for name in checkpoints if "refiner" not in name.lower()] or checkpoints
+    if not usable:
+        return None
+    priority_by_style = {
+        "photoreal": ["realisticvision", "sdxl", "sd_xl_base"],
+        "character": ["dreamshaper", "comic", "disney", "pixar", "sdxl"],
+        "landscape": ["sdxl", "dreamshaper"],
+        "icon": ["dreamshaper", "game", "comic", "pixar", "sdxl"],
+        "game_asset": ["dreamshaper", "game", "comic", "pixar", "sdxl"],
+        "sprite_sheet": ["dreamshaper", "comic", "pixar", "disney", "sdxl"],
+        "cartoon": ["disney", "pixar", "comic", "dreamshaper", "sdxl"],
+        "adult": ["realisticvision", "dreamshaper", "sdxl"],
+    }
+    for preference in priority_by_style.get(style, []):
+        for name in usable:
+            if preference in name.lower():
+                return name
+    return choose_default_checkpoint(models)
 
 
 def choose_default_upscaler(models: dict[str, list[dict]]) -> str | None:
