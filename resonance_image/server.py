@@ -79,6 +79,12 @@ def comfy_command(settings: Settings) -> tuple[list[str], Path] | None:
     if comfy_path is None:
         return None
 
+    comfy_input = DATA_DIR / "comfy-input"
+    comfy_output = DATA_DIR / "comfy-output"
+    comfy_temp = DATA_DIR / "comfy-temp"
+    for directory in (comfy_input, comfy_output, comfy_temp):
+        directory.mkdir(parents=True, exist_ok=True)
+
     portable_main = comfy_path / "ComfyUI" / "main.py"
     direct_main = comfy_path / "main.py"
     portable_python = comfy_path / "python_embeded" / ("python.exe" if settings.is_windows else "python")
@@ -98,6 +104,12 @@ def comfy_command(settings: Settings) -> tuple[list[str], Path] | None:
                 str(settings.comfy_port),
                 "--preview-method",
                 "auto",
+                "--input-directory",
+                str(comfy_input),
+                "--output-directory",
+                str(comfy_output),
+                "--temp-directory",
+                str(comfy_temp),
                 "--windows-standalone-build",
                 "--disable-auto-launch",
             ]
@@ -113,6 +125,12 @@ def comfy_command(settings: Settings) -> tuple[list[str], Path] | None:
             str(settings.comfy_port),
             "--preview-method",
             "auto",
+            "--input-directory",
+            str(comfy_input),
+            "--output-directory",
+            str(comfy_output),
+            "--temp-directory",
+            str(comfy_temp),
         ]
     else:
         return None

@@ -6,6 +6,9 @@ __pycache__/
 
 data/jobs.json
 data/uploads/
+data/comfy-input/
+data/comfy-output/
+data/comfy-temp/
 logs/
 .resonance-image-pids.json
 

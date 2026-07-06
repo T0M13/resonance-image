@@ -27,7 +27,7 @@ class ComfyClient:
         try:
             with request.urlopen(req, timeout=timeout) as response:
                 raw = response.read()
-        except error.URLError as exc:
+        except (error.URLError, TimeoutError, OSError) as exc:
             raise ComfyError(str(exc)) from exc
         if not raw:
             return {}
