@@ -1,6 +1,6 @@
 import unittest
 
-from resonance_image.prompt_magic import parse_prompt, size_from_aspect
+from prism.prompt_magic import parse_prompt, size_from_aspect
 
 
 class PromptMagicTests(unittest.TestCase):

@@ -1,8 +1,8 @@
-# Resonance Image
+# Prism
 
 Local open-source image studio built around ComfyUI.
 
-Resonance Image gives ComfyUI a simple prompt-first web UI: type an idea, pick a style and model, and generate images without touching node graphs. It can start an existing ComfyUI install, scan installed models, queue workflows through the ComfyUI API, and show finished images in a local gallery.
+Prism gives ComfyUI a simple prompt-first web UI: type an idea, pick a style and model, and generate images without touching node graphs. It can start an existing ComfyUI install, scan installed models, queue workflows through the ComfyUI API, and show finished images in a local gallery.
 
 ## Current Features
 
@@ -26,7 +26,7 @@ Resonance Image gives ComfyUI a simple prompt-first web UI: type an idea, pick a
 Double-click:
 
 ```powershell
-Start Resonance Image.cmd
+Start Prism.cmd
 ```
 
 Or run:
@@ -77,13 +77,13 @@ Stop:
 No Python packages are required for the wrapper itself.
 
 ```bash
-python -m resonance_image.server --comfy-path /path/to/ComfyUI --start-comfy --open
+python -m prism.server --comfy-path /path/to/ComfyUI --start-comfy --open
 ```
 
 If ComfyUI is already running:
 
 ```bash
-python -m resonance_image.server --comfy-port 8188
+python -m prism.server --comfy-port 8188
 ```
 
 ## Self-Check
@@ -144,7 +144,7 @@ This is a local tool and does not phone home. Adult-only generation is supported
 This folder is ready to publish as a repo. Example:
 
 ```bash
-gh repo create T0M13/resonance-image --public --source . --remote origin --push
+gh repo create T0M13/prism --public --source . --remote origin --push
 ```
 
 Run that from this folder after confirming the GitHub account and repo name.

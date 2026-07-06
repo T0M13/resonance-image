@@ -12,7 +12,7 @@ def run(command: list[str], cwd: Path | None = None) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Optional installer helper for Resonance Image.")
+    parser = argparse.ArgumentParser(description="Optional installer helper for Prism.")
     parser.add_argument("--comfyui-path", default="ComfyUI")
     parser.add_argument("--clone-comfyui", action="store_true")
     parser.add_argument("--install-comfy-deps", action="store_true")

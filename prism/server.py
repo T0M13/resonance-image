@@ -20,8 +20,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from resonance_image.comfy_client import ComfyClient, ComfyError
-from resonance_image.model_registry import (
+from prism.comfy_client import ComfyClient, ComfyError
+from prism.model_registry import (
     QUALITY_PRESETS,
     RECOMMENDED_MODELS,
     STYLE_PRESETS,
@@ -29,9 +29,9 @@ from resonance_image.model_registry import (
     choose_default_upscaler,
     scan_models,
 )
-from resonance_image.prompt_magic import build_negative, enhance_prompt, parse_prompt
-from resonance_image.settings import DATA_DIR, LOG_DIR, STATIC_DIR, Settings, resolve_comfy_path
-from resonance_image.workflows import (
+from prism.prompt_magic import build_negative, enhance_prompt, parse_prompt
+from prism.settings import DATA_DIR, LOG_DIR, STATIC_DIR, Settings, resolve_comfy_path
+from prism.workflows import (
     build_img2img_workflow,
     build_merge_workflow,
     build_txt2img_workflow,
@@ -187,7 +187,7 @@ def upload_data_url(data_url: str, name: str) -> str:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "ResonanceImage/0.1"
+    server_version = "Prism/0.2"
 
     def log_message(self, fmt: str, *args) -> None:  # noqa: A003
         LOG_DIR.mkdir(exist_ok=True)
@@ -274,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
         STATE.refresh_models()
         self.send_json(
             {
-                "app": {"name": "Resonance Image", "version": "0.1.0"},
+                "app": {"name": "Prism", "version": "0.2.0"},
                 "comfy": {
                     "up": comfy_stats is not None,
                     "url": STATE.settings.comfy_url,
@@ -331,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
         positive = enhance_prompt(plan.prompt, style)
         negative = build_negative(str(body.get("negative") or plan.negative), style)
         job_id = uuid.uuid4().hex
-        filename_prefix = f"resonance_image_{job_id[:10]}"
+        filename_prefix = f"prism_{job_id[:10]}"
 
         mode = str(body.get("mode") or "txt2img")
         source_image_name = None
@@ -460,7 +460,7 @@ class Handler(BaseHTTPRequestHandler):
             "data:image/png;base64," + base64.b64encode(data).decode("ascii"),
             f"{job_id}_up.png",
         )
-        filename_prefix = f"resonance_upscale_{job_id[:10]}"
+        filename_prefix = f"prism_upscale_{job_id[:10]}"
         workflow = build_upscale_workflow(
             image_name=input_name,
             upscale_model=upscale_model,
@@ -555,15 +555,15 @@ def extract_images(history_record: dict) -> list[dict]:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run the Resonance Image local web UI.")
-    parser.add_argument("--app-host", default=os.environ.get("RI_APP_HOST", "127.0.0.1"))
-    parser.add_argument("--app-port", type=int, default=int(os.environ.get("RI_APP_PORT", "7860")))
-    parser.add_argument("--comfy-host", default=os.environ.get("RI_COMFY_HOST", "127.0.0.1"))
-    parser.add_argument("--comfy-port", type=int, default=int(os.environ.get("RI_COMFY_PORT", "8188")))
-    parser.add_argument("--comfy-path", default=os.environ.get("RI_COMFYUI_PATH") or os.environ.get("COMFYUI_PATH"))
-    parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default=os.environ.get("RI_DEVICE", "auto"))
-    parser.add_argument("--start-comfy", action="store_true", default=os.environ.get("RI_AUTO_START_COMFY") == "1")
-    parser.add_argument("--open", action="store_true", default=os.environ.get("RI_OPEN_BROWSER") == "1")
+    parser = argparse.ArgumentParser(description="Run the Prism local web UI.")
+    parser.add_argument("--app-host", default=os.environ.get("PRISM_APP_HOST", "127.0.0.1"))
+    parser.add_argument("--app-port", type=int, default=int(os.environ.get("PRISM_APP_PORT", "7860")))
+    parser.add_argument("--comfy-host", default=os.environ.get("PRISM_COMFY_HOST", "127.0.0.1"))
+    parser.add_argument("--comfy-port", type=int, default=int(os.environ.get("PRISM_COMFY_PORT", "8188")))
+    parser.add_argument("--comfy-path", default=os.environ.get("PRISM_COMFYUI_PATH") or os.environ.get("COMFYUI_PATH"))
+    parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default=os.environ.get("PRISM_DEVICE", "auto"))
+    parser.add_argument("--start-comfy", action="store_true", default=os.environ.get("PRISM_AUTO_START_COMFY") == "1")
+    parser.add_argument("--open", action="store_true", default=os.environ.get("PRISM_OPEN_BROWSER") == "1")
     return parser.parse_args()
 
 
@@ -591,7 +591,7 @@ def main() -> None:
     address = (settings.app_host, settings.app_port)
     httpd = ThreadingHTTPServer(address, Handler)
     url = f"http://{settings.app_host}:{settings.app_port}"
-    print(f"Resonance Image running at {url}", flush=True)
+    print(f"Prism running at {url}", flush=True)
     print(f"ComfyUI: {settings.comfy_url}", flush=True)
     if settings.open_browser:
         webbrowser.open(url)

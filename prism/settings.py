@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-STATIC_DIR = PROJECT_ROOT / "resonance_image" / "static"
+STATIC_DIR = PROJECT_ROOT / "prism" / "static"
 DATA_DIR = PROJECT_ROOT / "data"
 LOG_DIR = PROJECT_ROOT / "logs"
 
@@ -23,7 +23,7 @@ def default_comfy_candidates() -> list[Path]:
     home = Path.home()
     candidates = [
         Path(os.environ.get("COMFYUI_PATH", "")),
-        Path(os.environ.get("RI_COMFYUI_PATH", "")),
+        Path(os.environ.get("PRISM_COMFYUI_PATH", "")),
         PROJECT_ROOT / "ComfyUI_windows_portable",
         PROJECT_ROOT / "ComfyUI",
         PROJECT_ROOT.parent / "ComfyUI_windows_portable",
@@ -69,12 +69,12 @@ class Settings:
     def from_env(cls) -> "Settings":
         comfy_path = resolve_comfy_path()
         return cls(
-            app_host=os.environ.get("RI_APP_HOST", "127.0.0.1"),
-            app_port=int(os.environ.get("RI_APP_PORT", "7860")),
-            comfy_host=os.environ.get("RI_COMFY_HOST", "127.0.0.1"),
-            comfy_port=int(os.environ.get("RI_COMFY_PORT", "8188")),
+            app_host=os.environ.get("PRISM_APP_HOST", "127.0.0.1"),
+            app_port=int(os.environ.get("PRISM_APP_PORT", "7860")),
+            comfy_host=os.environ.get("PRISM_COMFY_HOST", "127.0.0.1"),
+            comfy_port=int(os.environ.get("PRISM_COMFY_PORT", "8188")),
             comfy_path=comfy_path,
-            device=os.environ.get("RI_DEVICE", "auto"),
-            auto_start_comfy=env_bool("RI_AUTO_START_COMFY", False),
-            open_browser=env_bool("RI_OPEN_BROWSER", False),
+            device=os.environ.get("PRISM_DEVICE", "auto"),
+            auto_start_comfy=env_bool("PRISM_AUTO_START_COMFY", False),
+            open_browser=env_bool("PRISM_OPEN_BROWSER", False),
         )

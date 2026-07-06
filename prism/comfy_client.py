@@ -78,7 +78,7 @@ class ComfyClient:
         return data, content_type or mimetypes.guess_type(filename)[0] or "application/octet-stream"
 
     def upload_image(self, data: bytes, filename: str, overwrite: bool = True, subfolder: str = "") -> dict:
-        boundary = f"----resonance-image-{uuid.uuid4().hex}"
+        boundary = f"----prism-{uuid.uuid4().hex}"
         mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
         chunks = [
             f"--{boundary}\r\n".encode(),

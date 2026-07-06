@@ -1,9 +1,9 @@
 ---
-name: resonance-image-dev
-description: Work on the Resonance Image local ComfyUI wrapper. Use when modifying the prompt-first web UI, ComfyUI workflow builders, launch scripts, model strategy, docs, or server behavior for this project.
+name: prism-dev
+description: Work on the Prism local ComfyUI wrapper. Use when modifying the prompt-first web UI, ComfyUI workflow builders, launch scripts, model strategy, docs, or server behavior for this project.
 ---
 
-# Resonance Image Dev
+# Prism Dev
 
 Read these first:
 
@@ -29,8 +29,8 @@ Current backend surface (all local, no auth):
 
 When adding generation capabilities:
 
-- Add workflow construction in `resonance_image/workflows.py` (stock nodes only unless it is an explicit optional pack).
-- Add model detection or preset metadata in `resonance_image/model_registry.py`.
+- Add workflow construction in `prism/workflows.py` (stock nodes only unless it is an explicit optional pack).
+- Add model detection or preset metadata in `prism/model_registry.py`.
 - Add prompt parsing only when it belongs in the prompt language (`prompt_magic.py`).
 - Keep the UI controls compact and responsive; the frontend is plain `static/app.js` (no framework).
 - Uploaded images go to the ComfyUI input root; reference them by the name the upload returns.
@@ -40,7 +40,7 @@ When touching launchers:
 
 - Windows entrypoint is `start.ps1`; `.cmd` only delegates to it.
 - Linux entrypoint is `start.sh`.
-- Preserve `RI_*` environment variable overrides.
+- Preserve `PRISM_*` environment variable overrides.
 - Prefer hidden background app starts on Windows.
 
 Before handoff:

@@ -1,10 +1,10 @@
 param(
   [ValidateSet("auto", "cuda", "cpu")]
-  [string]$Device = $(if ($env:RI_DEVICE) { $env:RI_DEVICE } else { "auto" }),
+  [string]$Device = $(if ($env:PRISM_DEVICE) { $env:PRISM_DEVICE } else { "auto" }),
 
-  [string]$ComfyPath = $(if ($env:RI_COMFYUI_PATH) { $env:RI_COMFYUI_PATH } else { "" }),
-  [int]$AppPort = $(if ($env:RI_APP_PORT) { [int]$env:RI_APP_PORT } else { 7860 }),
-  [int]$ComfyPort = $(if ($env:RI_COMFY_PORT) { [int]$env:RI_COMFY_PORT } else { 8188 }),
+  [string]$ComfyPath = $(if ($env:PRISM_COMFYUI_PATH) { $env:PRISM_COMFYUI_PATH } else { "" }),
+  [int]$AppPort = $(if ($env:PRISM_APP_PORT) { [int]$env:PRISM_APP_PORT } else { 7860 }),
+  [int]$ComfyPort = $(if ($env:PRISM_COMFY_PORT) { [int]$env:PRISM_COMFY_PORT } else { 8188 }),
   [string]$HostAddress = "127.0.0.1",
   [switch]$Server,
   [switch]$NoBrowser,
@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $logDir = Join-Path $root "logs"
-$pidFile = Join-Path $root ".resonance-image-pids.json"
+$pidFile = Join-Path $root ".prism-pids.json"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
 function Test-Cuda {
@@ -58,7 +58,7 @@ function Resolve-Python([string]$ResolvedComfy) {
   if ($python) { return $python.Source }
   $python3 = Get-Command python3.exe -ErrorAction SilentlyContinue
   if ($python3) { return $python3.Source }
-  throw "Python was not found. Install Python 3.10+ or point RI_COMFYUI_PATH at a ComfyUI portable folder."
+  throw "Python was not found. Install Python 3.10+ or point PRISM_COMFYUI_PATH at a ComfyUI portable folder."
 }
 
 if ($Device -eq "auto") {
@@ -78,11 +78,11 @@ if ($Server) { $listen = "0.0.0.0" }
 
 if (-not $resolvedComfy -and -not $NoComfy) {
   Write-Host "ComfyUI was not found. The web UI can still start, but generation will be offline." -ForegroundColor Yellow
-  Write-Host "Set RI_COMFYUI_PATH or run scripts\install.py --comfyui-path <path>." -ForegroundColor Yellow
+  Write-Host "Set PRISM_COMFYUI_PATH or run scripts\install.py --comfyui-path <path>." -ForegroundColor Yellow
 }
 
 $serverArgs = @(
-  (Join-Path $root "resonance_image\server.py"),
+  (Join-Path $root "prism\server.py"),
   "--app-host", $listen,
   "--app-port", "$AppPort",
   "--comfy-host", "127.0.0.1",
@@ -93,7 +93,7 @@ if ($resolvedComfy) { $serverArgs += @("--comfy-path", $resolvedComfy) }
 if (-not $NoComfy) { $serverArgs += "--start-comfy" }
 if (-not $NoBrowser) { $serverArgs += "--open" }
 
-Write-Host "Resonance Image launcher" -ForegroundColor Magenta
+Write-Host "Prism launcher" -ForegroundColor Magenta
 Write-Host "  app:    http://$listen`:$AppPort"
 Write-Host "  comfy:  http://127.0.0.1:$ComfyPort"
 Write-Host "  path:   $resolvedComfy"
@@ -132,8 +132,8 @@ foreach ($i in 1..150) {
 }
 
 if ($ready) {
-  Write-Host "Resonance Image is up: http://127.0.0.1:$AppPort" -ForegroundColor Green
+  Write-Host "Prism is up: http://127.0.0.1:$AppPort" -ForegroundColor Green
 } else {
   Write-Host "Started, but the web UI did not answer yet. Check logs\app.err.log." -ForegroundColor Yellow
 }
-Write-Host "Use Stop Resonance Image.cmd or .\stop.ps1 to stop it." -ForegroundColor DarkGray
+Write-Host "Use Stop Prism.cmd or .\stop.ps1 to stop it." -ForegroundColor DarkGray

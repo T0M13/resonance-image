@@ -2,11 +2,11 @@
 
 ## Runtime
 
-`resonance_image/server.py` runs one standard-library HTTP server.
+`prism/server.py` runs one standard-library HTTP server.
 
 Responsibilities:
 
-- Serve `resonance_image/static/`
+- Serve `prism/static/`
 - Start ComfyUI when requested
 - Scan local ComfyUI model folders
 - Accept generation requests
@@ -71,7 +71,7 @@ Style presets live in `model_registry.py` so the UI and backend share one source
 
 Windows:
 
-1. `Start Resonance Image.cmd`
+1. `Start Prism.cmd`
 2. `start.ps1`
 3. Detect CUDA or CPU
 4. Resolve ComfyUI path
@@ -93,7 +93,7 @@ Ignored runtime data:
 
 - `data/jobs.json`
 - `logs/`
-- `.resonance-image-pids.json`
+- `.prism-pids.json`
 - ComfyUI folder
 - model weights
 

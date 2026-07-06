@@ -2,10 +2,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_PORT="${RI_APP_PORT:-7860}"
-COMFY_PORT="${RI_COMFY_PORT:-8188}"
-DEVICE="${RI_DEVICE:-auto}"
-COMFY_PATH="${RI_COMFYUI_PATH:-${COMFYUI_PATH:-}}"
+APP_PORT="${PRISM_APP_PORT:-7860}"
+COMFY_PORT="${PRISM_COMFY_PORT:-8188}"
+DEVICE="${PRISM_DEVICE:-auto}"
+COMFY_PATH="${PRISM_COMFYUI_PATH:-${COMFYUI_PATH:-}}"
 LISTEN="127.0.0.1"
 OPEN_BROWSER="1"
 START_COMFY="1"
@@ -44,7 +44,7 @@ PYTHON_BIN="${PYTHON:-python3}"
 mkdir -p "$ROOT/logs"
 
 ARGS=(
-  "$ROOT/resonance_image/server.py"
+  "$ROOT/prism/server.py"
   --app-host "$LISTEN"
   --app-port "$APP_PORT"
   --comfy-host "127.0.0.1"
@@ -62,7 +62,7 @@ if [[ "$OPEN_BROWSER" == "1" ]]; then
   ARGS+=(--open)
 fi
 
-echo "Resonance Image launcher"
+echo "Prism launcher"
 echo "  app:   http://$LISTEN:$APP_PORT"
 echo "  comfy: http://127.0.0.1:$COMFY_PORT"
 echo "  path:  ${COMFY_PATH:-not found}"
@@ -78,7 +78,7 @@ echo ""
 
 "$PYTHON_BIN" "${ARGS[@]}" >"$ROOT/logs/app.out.log" 2>"$ROOT/logs/app.err.log" &
 APP_PID="$!"
-cat > "$ROOT/.resonance-image-pids.json" <<JSON
+cat > "$ROOT/.prism-pids.json" <<JSON
 {"app": $APP_PID, "url": "http://127.0.0.1:$APP_PORT", "comfy": "http://127.0.0.1:$COMFY_PORT"}
 JSON
 

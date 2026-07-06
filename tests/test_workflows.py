@@ -1,6 +1,6 @@
 import unittest
 
-from resonance_image.workflows import (
+from prism.workflows import (
     build_img2img_workflow,
     build_merge_workflow,
     build_txt2img_workflow,

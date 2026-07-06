@@ -10,7 +10,7 @@ data/comfy-input/
 data/comfy-output/
 data/comfy-temp/
 logs/
-.resonance-image-pids.json
+.prism-pids.json
 
 ComfyUI/
 ComfyUI_windows_portable/
