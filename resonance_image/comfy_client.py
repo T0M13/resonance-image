@@ -77,7 +77,7 @@ class ComfyClient:
             raise ComfyError(str(exc)) from exc
         return data, content_type or mimetypes.guess_type(filename)[0] or "application/octet-stream"
 
-    def upload_image(self, data: bytes, filename: str, overwrite: bool = True) -> dict:
+    def upload_image(self, data: bytes, filename: str, overwrite: bool = True, subfolder: str = "") -> dict:
         boundary = f"----resonance-image-{uuid.uuid4().hex}"
         mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
         chunks = [
@@ -89,7 +89,7 @@ class ComfyClient:
             f"--{boundary}\r\n".encode(),
             b'Content-Disposition: form-data; name="type"\r\n\r\ninput\r\n',
             f"--{boundary}\r\n".encode(),
-            b'Content-Disposition: form-data; name="subfolder"\r\n\r\nresonance-image\r\n',
+            f'Content-Disposition: form-data; name="subfolder"\r\n\r\n{subfolder}\r\n'.encode(),
             f"--{boundary}\r\n".encode(),
             b'Content-Disposition: form-data; name="overwrite"\r\n\r\n',
             (b"true" if overwrite else b"false"),

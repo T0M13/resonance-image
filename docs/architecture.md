@@ -22,13 +22,34 @@ The user wants lightweight setup across Windows PCs and Linux servers. A static 
 
 ## Workflow Builders
 
-`workflows.py` currently emits native-node workflows:
+`workflows.py` emits native-node workflows only (no custom nodes required):
 
 - `build_txt2img_workflow`
 - `build_img2img_workflow`
-- `build_upscale_workflow`
+- `build_merge_workflow` — scales two images to the target size (`ImageScale`),
+  blends them (`ImageBlend`), encodes to latent, and refines with the sampler so
+  the two references fuse under the prompt.
+- `build_upscale_workflow` — `LoadImage` -> `UpscaleModelLoader` ->
+  `ImageUpscaleWithModel` -> `SaveImage`.
 
-The builders intentionally avoid custom nodes in v0.1. Optional packs can add ControlNet, Flux, Redux, inpaint, sprite post-processing, and sheet slicing later.
+All builders optionally stack LoRAs via `_add_loras` (chained `LoraLoader` nodes).
+
+The builders intentionally avoid custom nodes. Optional packs can add ControlNet,
+Flux, Redux/IP-Adapter, inpaint, sprite post-processing, and sheet slicing later.
+
+## Upscale Flow
+
+`/api/upscale` takes an existing output image (`filename` / `subfolder` / `type`),
+fetches its bytes from ComfyUI, re-uploads them to the input folder, then queues
+`build_upscale_workflow`. This keeps upscaling a one-click action on any gallery
+image without the browser re-uploading anything.
+
+## Preflight
+
+Both launchers call `scripts/doctor.py --no-api` before starting the server. It
+reports Python, ComfyUI path, default checkpoint, and model counts, and returns a
+non-zero exit code when ComfyUI or a checkpoint is missing (the launcher warns but
+still starts, so the UI is reachable for troubleshooting).
 
 ## Prompt Layer
 

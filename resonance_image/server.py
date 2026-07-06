@@ -26,11 +26,17 @@ from resonance_image.model_registry import (
     RECOMMENDED_MODELS,
     STYLE_PRESETS,
     choose_default_checkpoint,
+    choose_default_upscaler,
     scan_models,
 )
 from resonance_image.prompt_magic import build_negative, enhance_prompt, parse_prompt
 from resonance_image.settings import DATA_DIR, LOG_DIR, STATIC_DIR, Settings, resolve_comfy_path
-from resonance_image.workflows import build_img2img_workflow, build_txt2img_workflow
+from resonance_image.workflows import (
+    build_img2img_workflow,
+    build_merge_workflow,
+    build_txt2img_workflow,
+    build_upscale_workflow,
+)
 
 
 class AppState:
@@ -166,6 +172,20 @@ def send_signal(signum, frame) -> None:  # type: ignore[no-untyped-def]
     raise SystemExit(0)
 
 
+def upload_data_url(data_url: str, name: str) -> str:
+    """Decode a base64 data URL and upload it to the ComfyUI input folder.
+
+    Returns the reference string LoadImage expects (name, or subfolder/name).
+    """
+    raw = data_url
+    if "," in raw:
+        raw = raw.split(",", 1)[1]
+    uploaded = STATE.client.upload_image(base64.b64decode(raw), name)
+    up_name = uploaded.get("name") or name
+    subfolder = uploaded.get("subfolder") or ""
+    return f"{subfolder}/{up_name}" if subfolder else up_name
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "ResonanceImage/0.1"
 
@@ -210,6 +230,8 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/generate":
             return self.api_generate()
+        if parsed.path == "/api/upscale":
+            return self.api_upscale()
         if parsed.path == "/api/refresh-models":
             STATE.refresh_models()
             return self.api_status()
@@ -261,6 +283,7 @@ class Handler(BaseHTTPRequestHandler):
                 },
                 "models": STATE.models,
                 "default_checkpoint": choose_default_checkpoint(STATE.models),
+                "default_upscaler": choose_default_upscaler(STATE.models),
                 "styles": STYLE_PRESETS,
                 "quality_presets": QUALITY_PRESETS,
                 "recommended_models": RECOMMENDED_MODELS,
@@ -314,15 +337,10 @@ class Handler(BaseHTTPRequestHandler):
         source_image_name = None
         if mode == "img2img":
             image_data = body.get("image_data")
-            image_name = body.get("image_name") or f"{job_id}.png"
             if not image_data:
                 self.send_json({"error": "Image-to-image mode needs an uploaded image."}, status=400)
                 return
-            raw = str(image_data)
-            if "," in raw:
-                raw = raw.split(",", 1)[1]
-            uploaded = STATE.client.upload_image(base64.b64decode(raw), image_name)
-            source_image_name = uploaded.get("name") or f"resonance-image/{image_name}"
+            source_image_name = upload_data_url(str(image_data), f"{job_id}_src.png")
             workflow = build_img2img_workflow(
                 checkpoint=checkpoint,
                 source_image=source_image_name,
@@ -334,6 +352,35 @@ class Handler(BaseHTTPRequestHandler):
                 sampler=sampler,
                 scheduler=scheduler,
                 denoise=denoise,
+                loras=loras,
+                filename_prefix=filename_prefix,
+            )
+        elif mode == "merge":
+            image_data = body.get("image_data")
+            image_data_b = body.get("image_data_b")
+            if not image_data or not image_data_b:
+                self.send_json({"error": "Merge mode needs two uploaded images."}, status=400)
+                return
+            image_a = upload_data_url(str(image_data), f"{job_id}_a.png")
+            image_b = upload_data_url(str(image_data_b), f"{job_id}_b.png")
+            source_image_name = f"{image_a} + {image_b}"
+            blend_factor = float(body.get("blend_factor") or 0.5)
+            merge_denoise = float(body.get("denoise") or 0.55)
+            workflow = build_merge_workflow(
+                checkpoint=checkpoint,
+                image_a=image_a,
+                image_b=image_b,
+                prompt=positive,
+                negative=negative,
+                width=width,
+                height=height,
+                seed=seed,
+                steps=steps,
+                cfg=cfg,
+                sampler=sampler,
+                scheduler=scheduler,
+                denoise=merge_denoise,
+                blend_factor=blend_factor,
                 loras=loras,
                 filename_prefix=filename_prefix,
             )
@@ -377,6 +424,61 @@ class Handler(BaseHTTPRequestHandler):
             "cfg": cfg,
             "sampler": sampler,
             "scheduler": scheduler,
+            "images": [],
+            "error": None,
+        }
+        with STATE.lock:
+            STATE.jobs[job_id] = job
+        STATE.save_jobs()
+        self.send_json({"job": job})
+
+    def api_upscale(self) -> None:
+        body = self.read_json()
+        if not STATE.client.is_up():
+            self.send_json({"error": "ComfyUI is offline. Start it before upscaling."}, status=503)
+            return
+
+        filename = str(body.get("filename") or "")
+        if not filename:
+            self.send_json({"error": "filename is required to upscale."}, status=400)
+            return
+        subfolder = str(body.get("subfolder") or "")
+        folder_type = str(body.get("type") or "output")
+        upscale_model = str(body.get("upscale_model") or choose_default_upscaler(STATE.models) or "")
+        if not upscale_model:
+            self.send_json({"error": "No upscale model found in ComfyUI/models/upscale_models."}, status=400)
+            return
+
+        try:
+            data, _content_type = STATE.client.fetch_image(filename, subfolder, folder_type)
+        except ComfyError as exc:
+            self.send_json({"error": f"Could not read source image: {exc}"}, status=502)
+            return
+
+        job_id = uuid.uuid4().hex
+        input_name = upload_data_url(
+            "data:image/png;base64," + base64.b64encode(data).decode("ascii"),
+            f"{job_id}_up.png",
+        )
+        filename_prefix = f"resonance_upscale_{job_id[:10]}"
+        workflow = build_upscale_workflow(
+            image_name=input_name,
+            upscale_model=upscale_model,
+            filename_prefix=filename_prefix,
+        )
+        queued = STATE.client.queue_prompt(workflow)
+        job = {
+            "id": job_id,
+            "prompt_id": queued.get("prompt_id"),
+            "status": "queued",
+            "created_at": time.time(),
+            "prompt": f"Upscale ({upscale_model}): {filename}",
+            "mode": "upscale",
+            "checkpoint": upscale_model,
+            "source_image": filename,
+            "width": None,
+            "height": None,
+            "seed": None,
             "images": [],
             "error": None,
         }

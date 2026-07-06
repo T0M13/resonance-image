@@ -23,6 +23,14 @@
 
         <div class="controls">
           <label>
+            Mode
+            <select id="mode">
+              <option value="txt2img" selected>Text → Image</option>
+              <option value="img2img">Image → Image</option>
+              <option value="merge">Merge Two</option>
+            </select>
+          </label>
+          <label>
             Model
             <select id="checkpoint"></select>
           </label>
@@ -45,6 +53,19 @@
           </label>
         </div>
 
+        <div class="image-inputs hidden" id="imageInputs">
+          <label class="file-slot">
+            <span id="sourceLabelA">Source Image</span>
+            <input id="sourceImage" type="file" accept="image/*" />
+            <div id="uploadPreview" class="upload-preview hidden"></div>
+          </label>
+          <label class="file-slot hidden" id="slotB">
+            Second Image
+            <input id="sourceImageB" type="file" accept="image/*" />
+            <div id="uploadPreviewB" class="upload-preview hidden"></div>
+          </label>
+        </div>
+
         <details class="advanced">
           <summary>Options</summary>
           <div class="controls">
@@ -56,16 +77,19 @@
               Denoise
               <input id="denoise" type="number" min="0.05" max="1" step="0.05" value="0.75" />
             </label>
+            <label id="blendWrap" class="hidden">
+              Blend A↔B
+              <input id="blend" type="range" min="0" max="1" step="0.05" value="0.5" />
+            </label>
             <label>
               Negative
               <input id="negative" type="text" placeholder="extra things to avoid" />
             </label>
-            <label>
-              Source Image
-              <input id="sourceImage" type="file" accept="image/*" />
-            </label>
           </div>
-          <div id="uploadPreview" class="upload-preview hidden"></div>
+          <div class="loras-block">
+            <span class="loras-title">LoRAs</span>
+            <div id="loras" class="loras"></div>
+          </div>
         </details>
 
         <div class="actions">
@@ -89,6 +113,10 @@
           <span class="job-status"></span>
         </div>
         <div class="images"></div>
+        <div class="job-actions">
+          <button type="button" class="secondary upscale-btn hidden">Upscale 4x</button>
+          <button type="button" class="secondary reuse-btn hidden">Reuse Prompt</button>
+        </div>
         <details class="job-details">
           <summary>Details</summary>
           <pre></pre>

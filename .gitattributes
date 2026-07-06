@@ -1,0 +1,18 @@
+# Normalize line endings so the repo is clean across Windows and Linux.
+* text=auto eol=lf
+
+# Scripts that must stay LF to run on Linux/macOS.
+*.sh text eol=lf
+
+# Windows-only launchers stay CRLF.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Never touch binary assets.
+*.png binary
+*.jpg binary
+*.safetensors binary
+*.ckpt binary
+*.pt binary
+*.pth binary

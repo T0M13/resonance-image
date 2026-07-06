@@ -2,20 +2,22 @@
 
 ## Current State
 
-The repo is a working v0.1 scaffold for a local ComfyUI-backed image generator.
+The repo is a working v0.2 local ComfyUI-backed image generator. It has been
+verified end-to-end on an RTX 4070 (txt2img, img2img, merge, upscale, LoRA all
+produce real images through the API).
 
 Implemented:
 
-- Python standard-library web server
-- Static web UI
-- ComfyUI auto-start support
-- Windows and Linux launchers
-- Model scanning
-- Text-to-image workflow
-- Image-to-image workflow
-- Job persistence
-- Image proxy
-- Research/model/architecture docs
+- Python standard-library web server (no runtime pip deps)
+- Static prompt-first web UI with three modes: Text -> Image, Image -> Image, Merge Two
+- LoRA picker in the UI (stacks any installed LoRAs)
+- Upscale 4x button on finished images (`/api/upscale`, uses `4x-UltraSharp` / ESRGAN)
+- Reuse-prompt shortcut in the gallery
+- ComfyUI auto-start, GPU/CPU auto-detect
+- First-run preflight self-check in both launchers (`scripts/doctor.py --no-api`)
+- Model scanning, txt2img / img2img / merge / upscale workflow builders
+- Job persistence, image proxy
+- Research / model / architecture docs, unit tests
 
 ## Local User Context
 
@@ -25,40 +27,43 @@ Known local ComfyUI:
 C:\Users\Tomi\tomi\ComfyUI_windows_portable
 ```
 
-This folder already contains SDXL, SDXL refiner, DreamShaper, RealisticVision, cartoon/comic checkpoints, game icon/sketch/Disney LoRAs, VAEs, and upscalers.
+Contains SDXL (+ refiner), DreamShaper 8, RealisticVision V6, Disney/Pixar/comic
+checkpoints, `game_icon` / `sketch_it` / `Disney_Style` LoRAs, VAEs, and the
+`4x-UltraSharp` / `ESRGAN_4x` upscalers.
 
 ## Next Best Work
 
-1. Add workflow presets for installed LoRAs.
-2. Add upscale button using `4x-UltraSharp.pth`.
-3. Add sprite-sheet helper that slices generated grids into frames.
-4. Add inpaint/outpaint workflow with mask upload.
-5. Add optional Flux pack detection and workflow builder.
-6. Add Dockerfile for Linux GPU server deployment.
-7. Add auth for public servers before exposing beyond LAN.
-8. Add GitHub Actions smoke tests after publishing.
+1. Sprite-sheet helper that slices generated grids into individual frames.
+2. Inpaint/outpaint workflow with mask upload.
+3. Optional Flux pack: detect FLUX.1-schnell and add its workflow builder.
+4. IP-Adapter merge mode (stronger concept fusion than the current blend+img2img).
+5. ControlNet Canny/Depth for pose and game-asset structure control.
+6. Dockerfile for Linux GPU server deployment.
+7. Auth/token for public servers before exposing beyond LAN.
+8. GitHub Actions smoke test (build workflow JSON + run unittests) after publishing.
 
 ## Known Limitations
 
-- The UI is intentionally simple and does not expose every ComfyUI sampler/scheduler.
-- Image merge/reference workflows are documented but not fully implemented yet.
-- ComfyUI startup can take a while when loading large models.
-- The wrapper does not download gated models automatically.
+- The UI does not expose every ComfyUI sampler/scheduler on purpose.
+- Merge mode is a stock-node blend + img2img harmonize, not IP-Adapter concept fusion.
+- ComfyUI startup can take 20-40s while large models load.
+- The wrapper never downloads gated models automatically.
 - Adult style is a prompt preset only; it is not a legal or safety filter.
 
 ## Validation Targets
-
-Run:
 
 ```bash
 python -m unittest discover -s tests
 python scripts/doctor.py --comfy-path "C:\Users\Tomi\tomi\ComfyUI_windows_portable"
 ```
 
-Manual smoke:
+Manual smoke: launch, then exercise each mode.
 
 ```powershell
 .\start.ps1 -NoBrowser
 ```
 
-Open `http://127.0.0.1:7860`, generate a small `512x512` CPU-safe image if the machine is busy.
+- Text -> Image: any prompt, Fast quality, 512x512.
+- LoRA: select a LoRA chip, generate.
+- Upscale: click "Upscale 4x" on a finished image (expect 4x dimensions).
+- Merge: switch mode to "Merge Two", upload two images, generate.

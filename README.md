@@ -9,12 +9,17 @@ Resonance Image gives ComfyUI a simple prompt-first web UI: type an idea, pick a
 - One-command launch on Windows and Linux
 - Uses an existing ComfyUI folder when available
 - Auto-detects NVIDIA GPU vs CPU-safe mode in the launcher
-- Text-to-image workflow generation with installed checkpoint models
-- Image-to-image upload workflow with denoise control
-- Midjourney-style prompt flags: `--ar`, `--w`, `--h`, `--seed`, `--steps`, `--cfg`, `--style`, `--negative`, `--batch`
+- First-run self-check (preflight) that reports Python, ComfyUI, and installed models before starting
+- Three generation modes in the web UI:
+  - **Text → Image** (txt2img)
+  - **Image → Image** (img2img upload with denoise control)
+  - **Merge Two** — blend two reference images and harmonize them with a prompt
+- **Upscale 4x** button on any finished image (uses `4x-UltraSharp` / ESRGAN)
+- **LoRA picker** in the UI — combine any installed LoRAs with a click
+- Midjourney-style prompt flags: `--ar`, `--w`, `--h`, `--seed`, `--steps`, `--cfg`, `--style`, `--negative`, `--batch`, `--lora`, `--denoise`
 - Style presets for photoreal, characters, landscapes, icons, game assets, sprite sheets, cartoon, and adult-only work
 - Model scanner for checkpoints, LoRAs, VAEs, ControlNet, upscalers, text encoders, Flux-style diffusion models, and style models
-- Persistent local job history in `data/jobs.json`
+- Persistent local job history in `data/jobs.json`, gallery with a reuse-prompt shortcut
 
 ## Windows Start
 
@@ -80,6 +85,37 @@ If ComfyUI is already running:
 ```bash
 python -m resonance_image.server --comfy-port 8188
 ```
+
+## Self-Check
+
+Both launchers run a preflight before starting. Run it any time on its own:
+
+```bash
+python scripts/doctor.py --comfy-path /path/to/ComfyUI
+```
+
+It reports Python, whether ComfyUI was found, the default checkpoint, and how many
+checkpoints / LoRAs / VAEs / ControlNets / upscalers are installed. Exit code `0`
+means ready, `2` means ComfyUI not found, `3` means no checkpoint model.
+
+## HTTP API
+
+The web UI is a thin client over these endpoints (all local):
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/status` | ComfyUI state, installed models, styles, defaults |
+| GET | `/api/gallery` | Recent jobs |
+| GET | `/api/jobs/{id}` | One job, polled until `done`/`failed` |
+| GET | `/api/view?filename=...` | Proxy a ComfyUI output image |
+| POST | `/api/generate` | Queue txt2img / img2img / merge (JSON body) |
+| POST | `/api/upscale` | Upscale an existing image 4x |
+| POST | `/api/refresh-models` | Re-scan model folders |
+
+`/api/generate` body highlights: `prompt`, `mode` (`txt2img` \| `img2img` \| `merge`),
+`style`, `quality`, `checkpoint`, `width`, `height`, `seed`, `negative`,
+`loras` (list), `image_data` / `image_data_b` (base64 data URLs for image modes),
+`blend_factor` and `denoise` (merge).
 
 ## Model Defaults
 

@@ -1,8 +1,12 @@
 const state = {
   status: null,
   style: "auto",
+  mode: "txt2img",
   imageData: null,
   imageName: null,
+  imageDataB: null,
+  imageNameB: null,
+  loras: new Set(),
   polling: new Set(),
 };
 
@@ -60,6 +64,7 @@ function renderStatus(data) {
   checkpoint.value = selected || data.default_checkpoint || checkpoints[0]?.name || "";
 
   renderStyles(data.styles || {});
+  renderLoras(data.models?.loras || []);
 }
 
 function renderStyles(styles) {
@@ -76,6 +81,31 @@ function renderStyles(styles) {
   }
 }
 
+function renderLoras(loras) {
+  const box = $("loras");
+  box.innerHTML = "";
+  if (!loras.length) {
+    box.innerHTML = '<span class="muted">No LoRAs installed</span>';
+    return;
+  }
+  for (const lora of loras) {
+    const chip = document.createElement("label");
+    chip.className = `lora-chip ${state.loras.has(lora.name) ? "active" : ""}`;
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = lora.name;
+    input.checked = state.loras.has(lora.name);
+    input.addEventListener("change", () => {
+      if (input.checked) state.loras.add(lora.name);
+      else state.loras.delete(lora.name);
+      chip.classList.toggle("active", input.checked);
+    });
+    chip.appendChild(input);
+    chip.appendChild(document.createTextNode(lora.name.replace(/\.(safetensors|ckpt|pt|pth)$/i, "")));
+    box.appendChild(chip);
+  }
+}
+
 function selectStyle(id) {
   state.style = id;
   document.querySelectorAll(".style-btn").forEach((btn) => {
@@ -88,8 +118,27 @@ function selectStyle(id) {
   }
 }
 
+function updateMode() {
+  state.mode = $("mode").value;
+  const needsImage = state.mode === "img2img" || state.mode === "merge";
+  const isMerge = state.mode === "merge";
+  $("imageInputs").classList.toggle("hidden", !needsImage);
+  $("slotB").classList.toggle("hidden", !isMerge);
+  $("blendWrap").classList.toggle("hidden", !isMerge);
+  $("sourceLabelA").textContent = isMerge ? "First Image" : "Source Image";
+  if (state.mode === "img2img" && $("denoise").value === "0.55") $("denoise").value = "0.75";
+  if (isMerge) $("denoise").value = "0.55";
+}
+
 function jobTitle(job) {
   return job.prompt.length > 96 ? `${job.prompt.slice(0, 96)}...` : job.prompt;
+}
+
+function jobMeta(job) {
+  if (job.mode === "upscale") return `${job.checkpoint || "upscaler"} · upscaled`;
+  const size = job.width && job.height ? `${job.width}x${job.height}` : "";
+  const parts = [job.checkpoint || "model", size, job.seed != null ? `seed ${job.seed}` : ""];
+  return parts.filter(Boolean).join(" | ");
 }
 
 function renderGallery(jobs) {
@@ -108,8 +157,7 @@ function renderGallery(jobs) {
     const node = template.content.firstElementChild.cloneNode(true);
     node.id = `job-${job.id}`;
     node.querySelector("h2").textContent = jobTitle(job);
-    node.querySelector(".meta").textContent =
-      `${job.checkpoint || "model"} | ${job.width}x${job.height} | seed ${job.seed}`;
+    node.querySelector(".meta").textContent = jobMeta(job);
     const status = node.querySelector(".job-status");
     status.textContent = job.status || "queued";
     status.classList.add(job.status || "queued");
@@ -133,6 +181,21 @@ function renderGallery(jobs) {
       pending.className = "pending-box";
       pending.textContent = job.error || (job.status === "failed" ? "Failed" : "Rendering");
       images.appendChild(pending);
+    }
+
+    const done = job.status === "done" && job.images?.length;
+    const upscaleBtn = node.querySelector(".upscale-btn");
+    if (done && job.mode !== "upscale") {
+      upscaleBtn.classList.remove("hidden");
+      upscaleBtn.addEventListener("click", () => upscaleJob(job));
+    }
+    const reuseBtn = node.querySelector(".reuse-btn");
+    if (job.prompt && job.mode !== "upscale") {
+      reuseBtn.classList.remove("hidden");
+      reuseBtn.addEventListener("click", () => {
+        $("prompt").value = job.prompt;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
     }
 
     node.querySelector("pre").textContent = JSON.stringify(job, null, 2);
@@ -194,13 +257,19 @@ function currentPayload() {
     width: Number($("width").value),
     height: Number($("height").value),
     negative: $("negative").value.trim(),
+    mode: state.mode,
+    loras: [...state.loras],
   };
   if (seed) payload.seed = Number(seed);
-  if (state.imageData) {
-    payload.mode = "img2img";
+  if (state.mode === "img2img" || state.mode === "merge") {
     payload.image_data = state.imageData;
     payload.image_name = state.imageName || "source.png";
     payload.denoise = Number($("denoise").value || 0.75);
+  }
+  if (state.mode === "merge") {
+    payload.image_data_b = state.imageDataB;
+    payload.image_name_b = state.imageNameB || "source_b.png";
+    payload.blend_factor = Number($("blend").value || 0.5);
   }
   return payload;
 }
@@ -209,6 +278,14 @@ async function generate() {
   const payload = currentPayload();
   if (!payload.prompt) {
     setMessage("Prompt is required.", true);
+    return;
+  }
+  if ((state.mode === "img2img" || state.mode === "merge") && !state.imageData) {
+    setMessage("This mode needs a source image.", true);
+    return;
+  }
+  if (state.mode === "merge" && !state.imageDataB) {
+    setMessage("Merge mode needs a second image.", true);
     return;
   }
   setBusy(true);
@@ -227,23 +304,40 @@ async function generate() {
   }
 }
 
-function setupUpload() {
-  $("sourceImage").addEventListener("change", (event) => {
+async function upscaleJob(job) {
+  const image = job.images?.[0];
+  if (!image) return;
+  setMessage("Upscaling...");
+  try {
+    const data = await requestJson("/api/upscale", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: image.filename, subfolder: image.subfolder, type: image.type }),
+    });
+    await loadGallery();
+    pollJob(data.job.id);
+    setMessage("Upscale queued.");
+  } catch (error) {
+    setMessage(error.message, true);
+  }
+}
+
+function bindUpload(inputId, previewId, onLoad) {
+  $(inputId).addEventListener("change", (event) => {
     const file = event.target.files?.[0];
-    const preview = $("uploadPreview");
+    const preview = $(previewId);
     preview.innerHTML = "";
-    state.imageData = null;
-    state.imageName = null;
     if (!file) {
       preview.classList.add("hidden");
+      onLoad(null, null);
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
-      state.imageData = String(reader.result);
-      state.imageName = file.name;
+      const result = String(reader.result);
+      onLoad(result, file.name);
       const img = document.createElement("img");
-      img.src = state.imageData;
+      img.src = result;
       preview.appendChild(img);
       preview.classList.remove("hidden");
     };
@@ -251,8 +345,20 @@ function setupUpload() {
   });
 }
 
+function setupUploads() {
+  bindUpload("sourceImage", "uploadPreview", (data, name) => {
+    state.imageData = data;
+    state.imageName = name;
+  });
+  bindUpload("sourceImageB", "uploadPreviewB", (data, name) => {
+    state.imageDataB = data;
+    state.imageNameB = name;
+  });
+}
+
 function setupActions() {
   $("generateBtn").addEventListener("click", generate);
+  $("mode").addEventListener("change", updateMode);
   $("randomBtn").addEventListener("click", () => {
     $("prompt").value = examples[Math.floor(Math.random() * examples.length)];
   });
@@ -269,7 +375,8 @@ function setupActions() {
 
 async function init() {
   setupActions();
-  setupUpload();
+  setupUploads();
+  updateMode();
   await loadStatus();
   await loadGallery();
   setInterval(loadStatus, 10000);

@@ -67,6 +67,14 @@ echo "  app:   http://$LISTEN:$APP_PORT"
 echo "  comfy: http://127.0.0.1:$COMFY_PORT"
 echo "  path:  ${COMFY_PATH:-not found}"
 echo "  logs:  $ROOT/logs"
+echo ""
+
+DOCTOR_ARGS=("$ROOT/scripts/doctor.py" --no-api)
+if [[ -n "$COMFY_PATH" ]]; then
+  DOCTOR_ARGS+=(--comfy-path "$COMFY_PATH")
+fi
+"$PYTHON_BIN" "${DOCTOR_ARGS[@]}" || echo "Preflight found missing pieces (see above). Starting anyway."
+echo ""
 
 "$PYTHON_BIN" "${ARGS[@]}" >"$ROOT/logs/app.out.log" 2>"$ROOT/logs/app.err.log" &
 APP_PID="$!"

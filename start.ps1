@@ -100,6 +100,14 @@ Write-Host "  path:   $resolvedComfy"
 Write-Host "  python: $python"
 Write-Host "  logs:   $logDir"
 
+Write-Host ""
+$doctorArgs = @((Join-Path $root "scripts\doctor.py"), "--no-api")
+if ($resolvedComfy) { $doctorArgs += @("--comfy-path", $resolvedComfy) }
+& $python $doctorArgs
+if ($LASTEXITCODE -ge 2) {
+  Write-Host "Preflight found missing pieces (see above). Starting anyway." -ForegroundColor Yellow
+}
+
 $proc = Start-Process -FilePath $python -ArgumentList $serverArgs -PassThru -WindowStyle Hidden `
   -RedirectStandardOutput (Join-Path $logDir "app.out.log") `
   -RedirectStandardError (Join-Path $logDir "app.err.log")

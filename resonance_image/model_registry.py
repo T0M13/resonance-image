@@ -208,3 +208,15 @@ def choose_default_checkpoint(models: dict[str, list[dict]]) -> str | None:
             if item.lower() in name.lower():
                 return name
     return checkpoints[0]
+
+
+def choose_default_upscaler(models: dict[str, list[dict]]) -> str | None:
+    upscalers = [item["name"] for item in models.get("upscale_models", [])]
+    if not upscalers:
+        return None
+    priority = ["4x-ultrasharp", "ultrasharp", "4x", "esrgan"]
+    for pref in priority:
+        for name in upscalers:
+            if pref in name.lower():
+                return name
+    return upscalers[0]

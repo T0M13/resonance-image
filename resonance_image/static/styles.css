@@ -376,6 +376,98 @@ pre {
   white-space: pre-wrap;
 }
 
+.image-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.image-inputs.hidden {
+  display: none;
+}
+
+.file-slot {
+  gap: 8px;
+}
+
+.file-slot input[type="file"] {
+  height: auto;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.loras-block {
+  margin-top: 12px;
+}
+
+.loras-title {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.loras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lora-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lora-chip.active {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.lora-chip input {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+
+input[type="range"] {
+  height: 40px;
+  padding: 0;
+  accent-color: var(--blue);
+  background: transparent;
+  border: none;
+}
+
+.job-actions {
+  display: flex;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+.job-actions button {
+  height: 32px;
+  font-size: 12px;
+}
+
+.job-actions .hidden {
+  display: none;
+}
+
 @media (max-width: 880px) {
   .shell {
     grid-template-columns: 1fr;
